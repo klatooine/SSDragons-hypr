@@ -548,8 +548,7 @@ fn open_panel(i: &mut Shell, p: Panel) -> Task<Message> {
         }
         Panel::Settings => {
             i.touchpad = system::has_touchpad();
-            let certificates = if i.set.section == Section::Certificate { settings::look_for_certificates() } else { Task::none() };
-            Task::batch([settings::load(), thumbnails(i), certificates])
+            Task::batch([settings::load(), thumbnails(i), settings::look_for(i.set.section)])
         }
         _ => Task::none(),
     };

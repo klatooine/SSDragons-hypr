@@ -159,18 +159,17 @@ to replace a file, the question stays in front of everything until it is answere
 **Firewall.** On by default, with ufw, the one of CachyOS: nothing comes in from the network that was not
 asked for, and everything goes out. drg only opens what its own parts need: NetBird's network, which has its own
 rules; the containers of Docker, towards this computer; and, from the local network, the answers of printers and
-of computers with shared folders. If the ssh server was on, it stays open. To open something else, such as
-Steam's Remote Play from another room:
+of computers with shared folders. If the ssh server was on, it stays open.
 
-```sh
-sudo ufw allow from 192.168.0.0/16 to any port 27031:27036 proto udp
-sudo ufw allow from 192.168.0.0/16 to any port 27036:27037 proto tcp
-sudo ufw status numbered   # what is open; "sudo ufw delete <number>" closes it
-```
+Settings, Firewall, turns it on and off, lets in ssh or Steam's Remote Play, opens other ports for the local
+network and takes away the rules given by hand. "Apply" asks for the password once, whatever the number of
+changes. The rest of ufw stays at hand: `sudo ufw status numbered` shows every rule.
 
-Your rules stay, and one of drg's that you delete does not come back. Unticking it in Settings, Applications,
-turns it off. The ports that a container publishes do not go through ufw: `-p 127.0.0.1:8080:80` keeps one
-for this computer only. Where firewalld, nftables or iptables already runs as a service, drg leaves it alone.
+Your rules stay, and one of drg's that you delete does not come back; neither does the firewall, if you turn
+it off. The ports that a container publishes do not go through ufw: `-p 127.0.0.1:8080:80` keeps one for this
+computer only. Where firewalld, nftables or iptables already runs as a service, drg leaves it alone.
+
+![Settings, Firewall](art/screenshots/firewall.jpg)
 
 **Phones.** With the cable and unlocked, they show up on the left in Thunar. On an Android, choose "File
 transfer" in the notice about the USB; on an iPhone, answer "Trust". The iPhone shows its photos and the

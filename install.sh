@@ -27,6 +27,8 @@ UPDATES=/usr/local/lib/drg/updates.sh
 SIGNERS="${DRG_SIGNERS:-/etc/drg/signers}" # who may sign a new version: system/release.sh
 AUR="${DRG_AUR:-https://aur.archlinux.org}"
 WAKE_CPUS=/usr/local/lib/drg/wake-cpus.sh
+FIREWALL_HELPER=/usr/local/lib/drg/firewall.sh
+FIREWALL_POLICY=/usr/share/polkit-1/actions/com.ssdragons.drg.policy
 CAMERA=/usr/local/lib/drg/camera.sh
 CAMERA_RULES=/etc/udev/rules.d/72-drg-camera.rules
 WAKE_CPUS_CONF=/etc/systemd/system/systemd-suspend.service.d/drg-wake-cpus.conf
@@ -606,6 +608,8 @@ services() {
   put 644 "$REPO/system/drg-updates.service" /etc/systemd/system/drg-updates.service
   put 644 "$REPO/system/drg-updates.timer" /etc/systemd/system/drg-updates.timer
   put 644 "$REPO/system/drg.rules" /etc/polkit-1/rules.d/50-drg.rules
+  put 755 "$REPO/system/firewall.sh" "$FIREWALL_HELPER"
+  put 644 "$REPO/system/com.ssdragons.drg.policy" "$FIREWALL_POLICY"
   root systemctl daemon-reload
   try "$(t "Updates")" root systemctl enable --now drg-updates.timer
   try power-profiles-daemon root systemctl enable --now power-profiles-daemon.service
@@ -951,8 +955,8 @@ firewall() {
     note "$(tf "There is already another firewall, {}, so ufw is not turned on." "$other")"
     return 0
   fi
-  # Turned off by hand after drg turned it on: without questions, it stays off.
-  if ((YES)) && in_list firewall "$OLD_APPS" && firewall_did on && ! firewall_on; then return 0; fi
+  # Turned off in Settings, or by hand, after drg turned it on: it stays off.
+  if in_list firewall "$OLD_APPS" && firewall_did on && ! firewall_on; then return 0; fi
   repo_app ufw || return 1
   if ! firewall_on; then
     for port in $(ssh_ports); do root ufw allow "$port/tcp" comment "drg: ssh" || return 1; done
@@ -1373,7 +1377,7 @@ uninstall() {
     root systemctl disable "$unit"
     root rm -f "/etc/systemd/system/$unit"
   done
-  root rm -f "$WAKE_CPUS_CONF"
+  root rm -f "$WAKE_CPUS_CONF" "$FIREWALL_POLICY"
   # Without the rule, and with a look at each camera, they work again.
   root rm -f "$CAMERA_RULES" /etc/systemd/system/drg-camera.service
   root rm -rf /run/drg-camera

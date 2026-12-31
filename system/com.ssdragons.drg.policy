@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- pkexec picks one of the two by the first word that firewall.sh gets. -->
+<policyconfig>
+  <vendor>SSDragons-hypr</vendor>
+  <action id="com.ssdragons.drg.firewall.show">
+    <description>See the rules of the firewall</description>
+    <description xml:lang="es">Ver las reglas del cortafuegos</description>
+    <message>Seeing the rules of the firewall needs your password</message>
+    <message xml:lang="es">Para ver las reglas del cortafuegos hace falta tu contraseña</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/drg/firewall.sh</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">show</annotate>
+  </action>
+  <action id="com.ssdragons.drg.firewall.change">
+    <description>Change the firewall</description>
+    <description xml:lang="es">Cambiar el cortafuegos</description>
+    <message>Changing the firewall needs your password</message>
+    <message xml:lang="es">Para cambiar el cortafuegos hace falta tu contraseña</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/drg/firewall.sh</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">change</annotate>
+  </action>
+</policyconfig>

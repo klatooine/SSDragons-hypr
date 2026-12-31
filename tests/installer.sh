@@ -306,6 +306,30 @@ CHOSEN_APPS=firewall OLD_APPS=firewall YES=1 wall firewall
 check "an update does not turn on what was turned off by hand" no test -s "$CALLS"
 CHOSEN_APPS=firewall OLD_APPS="" YES=1 wall firewall
 check "ticking it again does" called "ufw --force enable"
+# What Settings calls, with a ufw that keeps its rules in a file.
+cat >"$work/bin/ufw" <<'EOF'
+#!/bin/sh
+echo "ufw $*" >>"$CALLS"
+case "$*" in "show added") echo "Added user rules:"; cat "$UFW_RULES" ;; "--force enable") [ -z "${BROKEN:-}" ] ;; esac
+EOF
+chmod +x "$work/bin/ufw"
+helper() { : >"$CALLS"; PATH="$PATH" DRG_ETC="$fire/etc" DRG_PROC_IPV6="$work" DRG_MODULES="$work/none" UFW_RULES="$work/rules" bash <(sed '/^export PATH=/d' "$repo/system/firewall.sh") "$@" 2>/dev/null; }
+rm -f "$fire/etc/default/ufw"
+printf '%s\n' "ufw allow 22/tcp comment 'drg: ssh'" "ufw allow 'Nginx Full'" "ufw route allow in on x comment 'mine'" >"$work/rules"
+echo ENABLED=no >"$fire/etc/ufw/ufw.conf"
+check "Settings: without the rules of the installer there is no firewall" test "$(helper show)" = missing
+mkdir -p "$fire/etc/drg"; echo on >"$fire/etc/drg/firewall"
+check "Settings: off, with its rules" test "$(helper show | head -n2 | paste -sd'|')" = "off|ufw allow 22/tcp comment 'drg: ssh'"
+helper change -ssh +8000:8010/udp "-ufw allow 'Nginx Full'" "-ufw route allow in on x comment 'mine'"
+check "Settings: closes what it opened" called "ufw --force delete allow 22/tcp"
+check "Settings: takes away a rule with a name of two words" called "ufw --force delete allow Nginx Full"
+check "Settings: and one between networks" called "ufw --force route delete allow in on x"
+check "Settings: a port opens for the local network only" test "$(grep -c '^ufw allow proto udp from .* to any port 8000:8010 comment drg: 8000:8010/udp$' "$CALLS")/$(grep -c '^ufw allow .*8010' "$CALLS")" = 4/4
+refused() { ! helper change "$@" && no grep -qv "show added" "$CALLS"; }
+for bad in '+0/tcp' '+70000/tcp' '+9:8/tcp' '+80' '+80/tcp;id' '-ufw allow 1' 'reset' '--force'; do check "Settings: refuses $bad, and does nothing else" refused +ssh "$bad"; done
+helper change +ssh on; check "Settings: ssh opens before the firewall turns on" test "$(grep -E '^ufw .*(allow 22|enable$)' "$CALLS" | paste -sd'|')" = "ufw allow 22/tcp comment drg: ssh|ufw --force enable"
+BROKEN=1 helper change on; check "Settings: with the kernel just updated, it waits for the restart" test "$?/$(cat "$fire/etc/ufw/ufw.conf")" = 3/ENABLED=yes
+rm "$work/bin/ufw"; hash -r
 echo ENABLED=no >"$fire/etc/ufw/ufw.conf"; rm "$fire/done" "$wants/sshd.service"
 uname() { echo 0-gone; }
 broken=1 CHOSEN_APPS=firewall OLD_APPS=- wall firewall 2>/dev/null
