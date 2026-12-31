@@ -1,0 +1,376 @@
+# Manual
+
+What each part does, how to change it and what it does not cover. To install, see the
+[README](../README.md#install).
+
+**Desktop:**
+[applications and workspaces](#applications-and-workspaces) ·
+[power menu](#power-menu) ·
+[touchpad](#touchpad) ·
+[mouse and keyboard](#mouse-and-keyboard) ·
+[monitors](#monitors) ·
+[themes and wallpapers](#themes-and-wallpapers) ·
+[night light](#night-light) ·
+[sound](#sound) ·
+[captures](#captures) ·
+[clipboard](#clipboard) ·
+[games](#games) ·
+[terminal and SSH](#terminal-and-ssh) ·
+[languages](#languages)
+
+**Applications and files:**
+[applications](#applications) ·
+[files](#files) ·
+[mail and calendars](#mail-and-calendars) ·
+[weather](#weather) ·
+[WhatsApp and Telegram](#whatsapp-and-telegram) ·
+[Claude](#claude) ·
+[printers](#printers) ·
+[Docker](#docker) ·
+[digital certificate](#digital-certificate) ·
+[QIDI Studio](#qidi-studio)
+
+**System:**
+[updates](#updates) ·
+[going back](#going-back) ·
+[backups](#backups) ·
+[firewall](#firewall) ·
+[webcam and permissions](#webcam-and-permissions) ·
+[MacBook Pro](#macbook-pro) ·
+[settings for one computer](#settings-for-one-computer) ·
+[if the screen stays locked](#if-the-screen-stays-locked) ·
+[development](#development)
+
+## Applications and workspaces
+
+`Super + A`, or three fingers up, shows all the applications. Type to search, move with the arrows, open
+with Enter.
+
+`Super + W`, or three fingers down, shows a picture of each workspace. Click one, or use the arrows and
+Enter; the last one is new. The pictures are taken when it opens and stay in memory.
+
+## Power menu
+
+`Super + Esc`. Type to filter: `res` leaves Restart, and Enter runs it without asking again. The English
+names work in every language.
+
+![The power menu with "res" typed](../art/screenshots/power.jpg)
+
+## Touchpad
+
+Change the swipes in Settings, Touchpad, or with `drg gesture <which> <what>`. They act when the fingers
+lift; moving them back first cancels.
+
+| Swipe | Default |
+|---|---|
+| 3 fingers sideways | next or previous workspace; this one is fixed |
+| 3 fingers up | all the applications |
+| 3 fingers down | all the workspaces |
+| 4 fingers up | maximize the window or restore it; hides the drop-down terminal if it is in view |
+| 4 fingers down | drop-down terminal |
+| 4 fingers left or right | nothing |
+
+They can also open the launcher, notifications or settings, make the window full screen, or close it.
+
+## Mouse and keyboard
+
+The mouse wheel comes inverted, as on a phone. The installer asks, and Settings, Keys and mouse, or
+`drg mouse-scroll normal` changes it. The touchpad is not affected.
+
+If a Mac has the `º` and `<` keys swapped, the same section swaps them back, only for the Apple keyboard.
+
+## Monitors
+
+Settings, Screen, draws the monitors. Drag each one to its place and turn it with the arrow in its corner;
+the thick line marks its foot. Click one for its resolution, refresh rate and scale. A change has to be
+confirmed to be kept. Monitors are remembered by what they are, not by port, and the login screen uses the same
+layout.
+
+<img src="../art/screenshots/vertical.jpg" width="420" alt="A vertical monitor with Settings, Screen, open">
+
+With two or more, any of them can be **fixed**: `Super + 1…0` and the other workspace shortcuts then act on
+the rest, and the fixed one keeps its windows. Move a window to it with the mouse or with
+`Super + Ctrl + arrows`. If it is unplugged, its windows wait behind an icon in the bar until it returns.
+
+On a narrow screen the bar leaves out the graphics card, the disk and the song.
+
+## Themes and wallpapers
+
+Settings, Themes, or `drg theme <name>`. The theme and the wallpaper can be fixed or random at each start.
+Only the themes ticked there take part in the random rotation.
+
+Wallpapers are the pictures in `~/Documents/wallpapers/<theme>`. Put one there, or run
+`drg wallpaper add picture.jpg`. An update adds new wallpapers once, so the ones you delete do not come
+back. If a theme drops one, only the copy drg gave you is removed.
+
+Your own themes go in `~/.local/share/drg/themes/<name>`, with a name that drg does not use. `drg check` says what is wrong with a theme. The options are explained in
+[Space's `theme.toml`](../themes/space/theme.toml).
+
+## Night light
+
+Off, on, or from dusk to dawn using the sun of the weather city; without a city, from 20:00 to 7:00.
+`Super + N` switches it by hand until the sun changes it. `drg night-light 3500` sets the warmth in kelvin.
+
+## Sound
+
+`Super + V` chooses the output and the input, and has an equalizer: flat, natural, bass, rock, pop or voice.
+**+ Advanced** shows its 16 bands; moving one makes a curve of your own, "Custom". It follows the output in
+use without cutting the sound.
+
+Flat bypasses the equalizer. The other curves lower the volume a little first, to avoid distortion, and
+output stereo. Screen recordings take the sound from before the equalizer.
+
+## Captures
+
+| Keys | |
+|---|---|
+| `Super + Shift + S` | an area, to draw on it |
+| `Super + F6` or `Super + Print` | the whole screen |
+| `Super + Shift + F6` or `Super + Shift + Print` | an area |
+| `Alt + F6` or `Alt + Print` | the active window |
+| `Super + Shift + T` | copy the text of an area, in Spanish or English; tesseract reads it on your computer |
+| `Super + Shift + R` | record an area, or a whole screen with a click; again, or the red mark in the bar, to stop |
+
+Recordings have the sound of the computer and never the microphone.
+
+## Clipboard
+
+`Super + Alt + V` shows what was copied in this session. It is erased when the next one starts, because
+passwords go through it too.
+
+## Games
+
+Game mode, `Super + Ctrl + G`, turns off effects, the animated wallpaper and notifications. To use it only
+while a game runs, put this in its Steam launch options:
+
+```
+drg play %command%
+```
+
+## Terminal and SSH
+
+A new terminal shows the dragon and the details of the computer, sized to the window. `drg hello` prints it
+again.
+
+The SSH agent starts with the session, and `ssh-add` and `git` find it. The first time a key with a password
+is used, a window asks for it and can save it in the keyring, which opens when you log in.
+
+## Languages
+
+English and Spanish. For another one, copy [`i18n/es.toml`](../i18n/es.toml) to `i18n/<language>.toml` and
+translate the right-hand side. The tests report anything missing.
+
+## Applications
+
+`drg install`, or Settings, Applications. It installs what you tick. Unticking something ticked before
+uninstalls it, after asking; its files and settings stay. Anything installed another way is left alone.
+
+| | |
+|---|---|
+| Ticked | Claude, Firefox, uBlock Origin, Thunderbird, Bitwarden, Nextcloud, Pika Backup, ONLYOFFICE, Discord, Loupe, firewall, printers, Docker, NetBird, QIDI Studio, Steam, CachyOS gaming packages, [ssct](https://github.com/klatooine/ssct) (SteelSeries headsets), WhatsApp |
+| Not ticked | VLC, Papers, LibreOffice, AutoFirma, [th-linux-lcd](https://github.com/klatooine/th-linux-lcd) (Thermaltake screen; ticked if there is one), Telegram, YouTube, Gmail, Google Calendar |
+| Terminal tools | vim, GitHub CLI, base-devel, openssh, ripgrep, fd, fzf, btop, unzip, man-db; all ticked |
+
+The CachyOS gaming packages are only in the repositories of CachyOS. The installer also asks which
+application opens web pages, mail, videos and PDF files.
+
+## Files
+
+Thunar and the GTK programs use the colors, corners and font of the theme, and the Papirus folders its
+color. `Ctrl + H` shows hidden files. "Open Terminal Here", in the menu of a folder, opens kitty.
+
+Development, Downloads and Documents are on the left. Drag a folder there to add it. One you remove does not
+come back with an update.
+
+**Compressed files.** zip, 7z (also with a password) and tar can be opened, extracted and created from the
+menu of a file. rar archives can be opened, not created.
+
+**Phones.** Connect the cable and unlock the phone. On Android, choose "File transfer" in the USB notice. On
+an iPhone, tap "Trust"; Apple only gives access to the photos and to the documents that applications share.
+
+**Network folders.** "Browse Network" shows the Windows computers, Macs and NAS that share folders. Windows
+ones can take half a minute. If one does not appear, press `Ctrl + L` and type its address:
+`smb://computer/folder`, `sftp://user@computer` or `davs://address`.
+
+## Mail and calendars
+
+Once Thunderbird has an account, it starts with the session and waits in the bar, with a red mark for unread
+mail. `Super + Q` hides its window; quit it from its menu in the bar. New mail arrives as a notification.
+
+Thunderbird's calendars appear in the calendar of the bar, with a notice before each event. drg only reads
+them. Online calendars need "Offline Support" ticked in their properties; drg ticks it for new ones the next
+time Thunderbird starts. The events are as recent as the last time Thunderbird was open.
+
+## Weather
+
+From [Open-Meteo](https://open-meteo.com), which receives only the coordinates of the city. Finding the city
+from your connection asks ipinfo.io, and only if you say yes; `install.sh --yes` counts as a yes.
+
+## WhatsApp and Telegram
+
+`Super + G` opens WhatsApp in its own window, without a browser: [`system/webapp.py`](../system/webapp.py),
+with a session separate from Firefox. Links open in the browser. Telegram works the same way.
+
+## Claude
+
+`Super + C`. Anthropic publishes the [Claude desktop app](https://code.claude.com/docs/en/desktop-linux) for
+Debian and Ubuntu; **Arch is not supported by them**.
+[`system/claude-desktop/build.sh`](../system/claude-desktop/build.sh) downloads their package, checks its
+signature and repacks it for Arch. The app does not update itself: `drg update` does.
+
+## Printers
+
+Settings, Printers, finds the ones on the network and on USB. "Add" leaves one ready. Click an added one to
+print a test page, make it the default, resume it or remove it. It also shows when one is out of paper,
+jammed or not answering. Users with `sudo` can change printers without a password.
+
+Most printers need no driver, and Gutenprint covers many older ones. "Other settings" adds one by address.
+
+![Settings, Printers, with made-up printers](../art/screenshots/printers.jpg)
+
+## Docker
+
+Comes with Compose and Buildx, and is used with `sudo`: nobody is added to the `docker` group, because its
+members are root without a password.
+
+It starts with the first command, not with the computer, so containers with a `restart` policy wait for it
+too. To start it at boot: `sudo systemctl enable docker.service`. Images and volumes live in `/var/lib`, so
+`drg undo` takes them back as well.
+
+## Digital certificate
+
+Settings, Certificate, loads a `.p12` or `.pfx` into Firefox. The password is not saved.
+
+AutoFirma, for signing with the Spanish administration, is in the list of applications, not ticked. It comes
+with the FNMT's program for requesting a certificate. [`system/autofirma.sh`](../system/autofirma.sh) makes
+the AUR package find the profiles of Firefox 147 and later.
+
+![Settings, Certificate, with a made-up certificate](../art/screenshots/certificate.jpg)
+
+## QIDI Studio
+
+With an NVIDIA card, its launcher sets `WEBKIT_DISABLE_DMABUF_RENDERER=1`, because it does not start without
+it. If you open the AppImage from a terminal, set the variable yourself.
+
+## Updates
+
+`drg update` updates the system, the applications and drg, in that terminal. Settings, Updates, opens it too.
+
+**Daily check.** [`system/updates.sh`](../system/updates.sh) looks for updates once a day and the bar shows
+them. Fixes that Arch rates high or critical are installed on their own, unless they need the kernel, the
+drivers or a package that would break another. Arch does not support partial updates, so a full `drg update`
+is still the better choice. Arch's [security tracker](https://security.archlinux.org) is kept by hand and
+misses many recent problems. The automatic fixes and the daily notice can be turned off in Settings, Updates.
+
+**AUR.** Only the packages drg installed are updated. It shows the changes since your version and asks before
+building. sudo is closed during the build and asks for the password again to install. The first installation
+of a package does not show its contents.
+
+**Signed versions.** Once installed, a computer only updates drg to a tag, such as `v2026.12.31`, signed by a
+key in [`system/signers`](../system/signers). Access to the GitHub account is not enough to publish an
+update. The first installation takes what is in `main`.
+
+For a fork: replace `system/signers`. `system/release.sh --key` creates your key and adds it to that file,
+and `system/release.sh` signs and publishes a version. Without the file, `drg update` follows `main`.
+
+## Going back
+
+On Btrfs with snapper, as CachyOS sets it up, `drg update` takes a snapshot first. `drg undo`, or Settings,
+Updates, goes back to one. If the computer does not start, the snapshots are in the boot menu. Your files
+and settings do not change.
+
+## Backups
+
+`drg undo` covers the system, not your files. For those there is Pika Backup, which copies nothing until you
+set it up:
+
+1. "Setup Backup" asks for an external disk or a server, and a password. Keep the password somewhere else:
+   without it the backups cannot be opened.
+2. Turn on the regular backups in its "Schedule" tab. They run while the session is open, and a notice says
+   if one fails or the disk is missing.
+3. If you use Steam, exclude `~/.local/share/Steam`. It is large and can be downloaded again.
+
+![Pika Backup and the Updates section of Settings](../art/screenshots/backup.jpg)
+
+## Firewall
+
+ufw, on by default. Incoming connections are blocked and outgoing ones are allowed. drg opens:
+
+- NetBird's interface, which has its own access rules.
+- Docker's networks, from the containers to this computer.
+- From the local network, the replies of printers and of computers with shared folders.
+- ssh, if its server was already on.
+
+Settings, Firewall, turns it on and off, allows ssh and Steam Remote Play, and opens other ports for the
+local network. `sudo ufw status numbered` shows every rule. Your own rules stay, and if you delete one of
+drg's or turn the firewall off, an update does not undo it.
+
+Ports published by a container bypass ufw. Use `-p 127.0.0.1:8080:80` to keep one on this computer. If
+firewalld, nftables or iptables already runs as a service, drg does not turn ufw on.
+
+![Settings, Firewall](../art/screenshots/firewall.jpg)
+
+## Webcam and permissions
+
+The webcam is off at every start. Switch it on in the bar, in Settings, Privacy, or with `drg camera on`.
+While it is off, no application can open it, and one that was using a USB camera loses it. While it is in
+use, the bar shows the application in red. If a call says there is no camera, switch it on and choose it
+again.
+
+WhatsApp and Telegram ask before using the camera, the microphone or the screen; Settings, Privacy, revokes
+what you allowed. Hyprland asks when a program captures the screen on its own, except for the desktop's own
+captures ([`hypr/permissions.lua`](../hypr/permissions.lua)).
+
+This does not stop malware running as your user, which could flip the same switch, and it does not cover
+folders such as Downloads.
+
+![Settings, Privacy, and the camera in the bar](../art/screenshots/privacy.jpg)
+
+## MacBook Pro
+
+The installer applies each fix only on the models that need it.
+
+| Models | Problem | Fix |
+|---|---|---|
+| With the BCM43602 Wi-Fi card (`14e4:43ba`), such as the 15" from 2015 | the card hangs on wake | [`brcmfmac-sleep.service`](../system/brcmfmac-sleep.service) unloads the driver before sleep and loads it afterwards. Do not start it by hand: it cuts the Wi-Fi |
+| 2013 to 2017 (MacBookPro11 to 14) | the kernel takes many seconds to bring the processors back | [`wake-cpus.sh`](../system/wake-cpus.sh) turns off all but the first before sleep, and turns them on afterwards |
+| 2013 to 2017, with the FaceTime HD webcam | Linux has no driver for it | builds [facetimehd](https://github.com/patjak/facetimehd), with Apple's firmware from the AUR |
+
+With the FaceTime HD webcam, switching it off does not cut an application that already has it open, and the
+Mac does not sleep until that application closes it.
+
+## Settings for one computer
+
+Copy [`hypr/hosts/generic.lua`](../hypr/hosts/generic.lua) to `hypr/hosts/<hostname>.lua`, with the name in
+lower case, and edit it. Any MacBook without a file of its own uses `macbook.lua`.
+
+## If the screen stays locked
+
+If the login screen fails, a text one replaces it. If the lock screen fails, `hyprlock` does. If both fail,
+`Ctrl + Alt + F3` opens a terminal.
+
+## Development
+
+GitHub runs these on every push to `main` and every pull request, and checks the libraries for known
+vulnerabilities once a week:
+
+```sh
+(cd rust && cargo test --workspace && cargo clippy --workspace --all-targets)
+tests/installer.sh
+```
+
+These two are run by hand, from the root of the repo:
+
+```sh
+xvfb-run tests/webapp.py    # permissions of WhatsApp and Telegram; needs PyQt6-WebEngine
+python3 tests/fixed.py .    # fixed monitors, in a hidden Hyprland; from a running drg session
+```
+
+To see what each frame of a scene costs the graphics card, before and after changing it:
+
+```sh
+cd rust && WGPU_BACKEND=gl DRG_REPO=$PWD/.. cargo run --release -p scenes --example cost -- space 2880 1800 60
+```
+
+A visible change also updates this manual or the README, and its screenshot if it has one. Screenshots use
+made-up data.
