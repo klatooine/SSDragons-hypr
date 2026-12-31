@@ -123,6 +123,8 @@ driver() { # SYS
 driver mac; check "a webcam that Linux knows gets no driver" no test -s "$CALLS"
 driver imac; check "the one of the Macs of 2015 does, with the headers of each kernel that has them" grep -qx "sudo pacman -S --needed --noconfirm base-devel dkms linux-cachyos-headers" "$CALLS"
 check "and its firmware first" test "$(grep -nE 'facetimehd-firmware|makepkg|modprobe' "$CALLS" | grep -oE 'firmware|makepkg|modprobe' | tr '\n' ' ')" = "firmware makepkg modprobe "
+rule() { grep -qE "TEST$1\"/run/drg-camera/on\",.* GROUP=\"$2\", MODE=\"$3\"$" "$repo/system/72-drg-camera.rules"; }
+check "udev closes it when off, and opens it again when on" eval 'rule != root 0600 && rule == video 0660'
 camera on; check "on, udev finds the mark" test -e "$work/camera/on"
 check "a webcam that nobody uses is not touched" no replugged
 check "off, there is no mark" no test -e "$work/camera/on"

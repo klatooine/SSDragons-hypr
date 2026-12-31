@@ -3,4 +3,7 @@
 # 73-seat-late.rules, which does it.
 ACTION=="remove", GOTO="drg_camera_end"
 SUBSYSTEM=="video4linux|media", TEST!="/run/drg-camera/on", TAG-="uaccess", OWNER="root", GROUP="root", MODE="0600"
+# udev only gives these when the camera appears, not when it is switched on again. Without them
+# the permission of whoever is at the computer is still written there, but does not count.
+SUBSYSTEM=="video4linux|media", TEST=="/run/drg-camera/on", OWNER="root", GROUP="video", MODE="0660"
 LABEL="drg_camera_end"
