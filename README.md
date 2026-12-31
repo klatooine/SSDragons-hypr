@@ -84,7 +84,7 @@ update itself: run that script, or the installer, to get a new version. Super + 
 | `Super + C` | Claude |
 | `Super + B` / `F` / `E` | browser, files, mail |
 | `Super + V` | sound: output, input and equalizer |
-| `Super + Shift + Space` | settings: themes, screen, animations, keyboard and mouse, updates... |
+| `Super + Shift + Space` | settings: themes, screen, animations, keyboard and mouse, printers, updates... |
 | `Super + Ctrl + G` | game mode |
 | `Super + Esc` | lock, log out, suspend, restart, shut down |
 
@@ -177,8 +177,14 @@ and the NAS that share folders; those with Windows can take half a minute. For o
 `Ctrl + L` and its address: `smb://computer/folder`, `sftp://user@computer` or `davs://address`. The
 password can stay in the keyring.
 
-**Printers.** CUPS comes by default. "Print Settings", in the launcher, adds a printer: those of the
-network and most of those with a cable need no driver, and Gutenprint brings those of many older ones.
+**Printers.** Settings, Printers, finds them on its own: those of the network, which take a second or two,
+and those with a cable. "Add" leaves one ready to print, and a click on an added one prints a test page,
+makes it the default, resumes it or removes it. It shows too when one is out of paper, jammed or does not
+answer. Whoever can use sudo changes them without a password. CUPS comes by default; most printers need
+no driver, and Gutenprint brings those of many older ones. For one that does not show, "Other settings"
+adds it by its address.
+
+![Settings, Printers, with made-up ones](art/screenshots/printers.jpg)
 
 **Docker.** With Compose and Buildx: `sudo docker compose up`. It starts with the first order, not with
 the computer, so containers with a `restart` policy also wait for it; `sudo systemctl enable

@@ -65,6 +65,7 @@ icons! {
     SCREEN = r#"<rect x="2.500" y="3.500" width="15" height="10" rx="2"/><path d="M7 17h6M10 13.500V17"/>"#,
     KEYBOARD = r#"<rect x="2" y="5" width="16" height="10" rx="2"/><path d="M5.500 8.300v.01M8.500 8.300v.01M11.500 8.300v.01M14.500 8.300v.01M7 11.700h6"/>"#,
     TOUCHPAD = r#"<rect x="2.500" y="3.500" width="15" height="13" rx="2.500"/><path d="M2.500 12.500h15M10 12.500v4"/>"#,
+    PRINTER = r#"<path d="M6 7V2.500h8V7M6 14H4.500a2 2 0 01-2-2V9a2 2 0 012-2h11a2 2 0 012 2v3a2 2 0 01-2 2H14M6 11.500h8v6H6z"/>"#,
     GLOBE = r#"<circle cx="10" cy="10" r="7.500"/><path d="M2.500 10h15M10 2.500c5 5 5 10 0 15M10 2.500c-5 5-5 10 0 15"/>"#,
     CLOCK = r#"<circle cx="10" cy="10" r="7.500"/><path d="M10 5.800V10l3 2"/>"#,
     MOON = r#"<path d="M16.500 12.200A7 7 0 017.800 3.500a7 7 0 108.700 8.700z"/>"#,

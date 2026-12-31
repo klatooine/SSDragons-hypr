@@ -21,3 +21,4 @@ pub mod screens;
 pub mod choices;
 pub mod certificates;
 pub mod updates;
+pub mod printers;

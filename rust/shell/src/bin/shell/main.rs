@@ -465,6 +465,7 @@ fn watch(i: &Shell) -> Subscription<Message> {
         Some((_, Panel::Wifi)) => all.push(Subscription::run(wifi::watch).map(|w| Message::Link(connect::Event::Wifi(w)))),
         Some((_, Panel::Bluetooth)) => all.push(Subscription::run(bluetooth::watch).map(|b| Message::Link(connect::Event::Bluetooth(b)))),
         Some((_, Panel::Netbird)) => all.push(Subscription::run(netbird::watch).map(|n| Message::Link(connect::Event::Netbird(n)))),
+        Some((_, Panel::Settings)) if i.set.section == Section::Printers => all.push(settings::watch_printers()),
         Some((_, Panel::Sound)) => all.push(Subscription::run(devices::watch).map(Message::Devices)),
         _ => {}
     }

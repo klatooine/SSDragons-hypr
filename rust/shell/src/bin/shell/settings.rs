@@ -1,5 +1,7 @@
 //! Everything that can be chosen, by sections.
 
+mod printers;
+
 use std::{
     collections::{BTreeSet, HashMap},
     path::{Path, PathBuf},
@@ -15,7 +17,7 @@ use drg_core::{
 };
 use iced::{
     Alignment::Center,
-    Color, Length, Padding, Task,
+    Color, Length, Padding, Subscription, Task,
     widget::{Space, column, container, row},
 };
 use jiff::{Timestamp, tz::TimeZone};
@@ -51,6 +53,7 @@ pub enum Section {
     Animations,
     Keyboard,
     Touchpad,
+    Printers,
     Language,
     Time,
     Weather,
@@ -61,7 +64,7 @@ pub enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 12] = [Self::Themes, Self::Screen, Self::Animations, Self::Keyboard, Self::Touchpad, Self::Language, Self::Time, Self::Weather, Self::Privacy, Self::Certificate, Self::Apps, Self::Updates];
+    const ALL: [Self; 13] = [Self::Themes, Self::Screen, Self::Animations, Self::Keyboard, Self::Touchpad, Self::Printers, Self::Language, Self::Time, Self::Weather, Self::Privacy, Self::Certificate, Self::Apps, Self::Updates];
 
     pub fn of(name: &str) -> Option<Self> {
         Some(match name {
@@ -70,6 +73,7 @@ impl Section {
             "animations" => Self::Animations,
             "keyboard" => Self::Keyboard,
             "touchpad" => Self::Touchpad,
+            "printers" => Self::Printers,
             "language" => Self::Language,
             "timezone" => Self::Time,
             "city" => Self::Weather,
@@ -88,6 +92,7 @@ impl Section {
             Self::Animations => (t("Animations"), ico::MOTION),
             Self::Keyboard => (t("Keys and mouse"), ico::KEYBOARD),
             Self::Touchpad => (t("Touchpad"), ico::TOUCHPAD),
+            Self::Printers => (t("Printers"), ico::PRINTER),
             Self::Language => (t("Language"), ico::GLOBE),
             Self::Time => (t("Time zone"), ico::CLOCK),
             Self::Weather => (t("Weather"), ico::SUN_CLOUD),
@@ -211,6 +216,7 @@ pub struct State {
     password: String,
     /// The one that has just been loaded.
     done: Option<PathBuf>,
+    printers: printers::State,
     /// The swipe that is open.
     swipe: Option<&'static str>,
     busy: bool,
@@ -225,6 +231,7 @@ impl State {
     pub fn closed(&mut self) {
         (self.typed, self.cities, self.failed) = (String::new(), None, None);
         (self.password, self.file, self.done) = (String::new(), None, None);
+        self.printers.closed();
         self.drafts.clear();
         self.swipe = None;
     }
@@ -268,10 +275,16 @@ pub enum Event {
     /// Opens a file, or closes it.
     File(PathBuf),
     Password(String),
+    Printers(printers::Event),
     /// Opens the jobs of a swipe, or closes them.
     Swipe(&'static str),
     Load,
     Loading(PathBuf, Option<String>),
+}
+
+/// The printers, for as long as their section is in view.
+pub fn watch_printers() -> Subscription<Message> {
+    Subscription::run(shell::printers::watch).map(|p| send(Event::Printers(printers::Event::Now(p))))
 }
 
 fn send(e: Event) -> Message {
@@ -508,6 +521,7 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
             s.file = (!same).then_some(file);
             return iced::widget::operation::focus("password");
         }
+        Event::Printers(e) => return printers::update(&mut s.printers, e),
         Event::Swipe(name) => s.swipe = (s.swipe != Some(name)).then_some(name),
         Event::Password(p) => s.password = p.chars().take(256).collect(),
         Event::Load => {
@@ -558,7 +572,7 @@ pub fn view(i: &Shell) -> Piece<'_> {
     for s in Section::ALL.into_iter().filter(|s| *s != Section::Touchpad || i.touchpad) {
         let (name, drawing) = s.name();
         let col = if s == i.set.section { c.accent } else { c.text };
-        let cells = row![icon(drawing, 19.0, color(col)), e.label(name, 16.0, col, true)].spacing(14).align_y(Center).padding([0, 14]).height(46).width(Length::Fill);
+        let cells = row![icon(drawing, 19.0, color(col)), e.label(name, 16.0, col, true)].spacing(14).align_y(Center).padding([0, 14]).height(42).width(Length::Fill);
         sections = sections.push(e.piece(CONTROL).fill(if s == i.set.section { color(c.raised) } else { Color::TRANSPARENT }).hover(color(c.raised)).on_press(send(Event::Go(s))).around(cells));
     }
     let mut inner = column![].spacing(18);
@@ -568,6 +582,7 @@ pub fn view(i: &Shell) -> Piece<'_> {
         Section::Animations => animations(i),
         Section::Keyboard => keyboard(i),
         Section::Touchpad => touchpad(i),
+        Section::Printers => printers::view(i),
         Section::Language => language(i),
         Section::Time => time_zone(i),
         Section::Weather => city(i),
