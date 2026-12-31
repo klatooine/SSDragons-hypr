@@ -351,6 +351,22 @@ printf 'WebBrowser=firefox' >"$helpers"; terminal
 check "beside what was there" test "$(cat "$helpers")" = $'WebBrowser=firefox\nTerminalEmulator=kitty'
 echo 'TerminalEmulator=alacritty' >"$helpers"; terminal
 check "and another terminal, if chosen, stays" test "$(cat "$helpers")" = "TerminalEmulator=alacritty"
+marks="$CONFIG/gtk-3.0/bookmarks"
+places() ( # DOWNLOAD DOCUMENTS
+  names=("$@")
+  xdg-user-dir() { if [[ "$1" == DOWNLOAD ]]; then echo "${names[0]}"; else echo "${names[1]}"; fi; }
+  sidebar
+)
+mkdir -p "$HOME/Development" "$HOME/Mis descargas" "$HOME/Documents" "$CONFIG/gtk-3.0"
+printf 'file:///mnt/nas NAS\nfile://%s/Documents Papers' "$HOME" >"$marks"
+(DRY=1; places "$HOME/Mis descargas" "$HOME/Documents") >/dev/null
+check "a dry run leaves the folders of Thunar as they are" test "$(wc -l <"$marks")" = 1
+places "$HOME" "$HOME/Documents"
+check "Thunar gets the folders, after those there were" test "$(cat "$marks")" = "$(printf 'file:///mnt/nas NAS\nfile://%s/Documents Papers\nfile://%s/Development' "$HOME" "$HOME")"
+places "$HOME/Mis descargas" "$HOME/Documents"
+check "with the name they have in each language" test "$(tail -n1 "$marks")" = "file://$HOME/Mis%20descargas"
+echo 'file:///mnt/nas NAS' >"$marks"; places "$HOME/Mis descargas" "$HOME/Documents"
+check "and one that was taken away does not come back" test "$(cat "$marks")" = "file:///mnt/nas NAS"
 fish() { :; }
 mkdir -p "$CONFIG/fish"
 echo 'source /usr/share/cachyos-fish-config/cachyos-config.fish' >"$CONFIG/fish/config.fish"

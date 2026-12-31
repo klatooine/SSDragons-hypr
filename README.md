@@ -148,6 +148,9 @@ only GTK 4 programs have to be opened again.
 "Open Terminal Here", with the right button on a folder, opens kitty there. `Ctrl + H` shows and hides
 the hidden files (also in the ⋮ menu, View, Show Hidden Files), and Thunar remembers it.
 
+On the left it has Development, Downloads and Documents. Drag another folder there to add it; the right
+button takes one away, and an update does not bring it back.
+
 **Compressed files.** File Roller opens them, and Thunar extracts and creates them with the right button:
 zip, 7z (with password too) and tar. The rar ones only open. Its windows float, and when it asks whether
 to replace a file, the question stays in front of everything until it is answered.

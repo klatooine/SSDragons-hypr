@@ -486,6 +486,30 @@ misc-symbolic-icons-in-sidepane bool true
 EOF
 }
 
+# The folders on the left of the file manager. Each one is only put there once: whoever takes
+# it away does not find it again after an update.
+sidebar() {
+  local file="$CONFIG/gtk-3.0/bookmarks" given="${XDG_STATE_HOME:-$HOME/.local/state}/drg/sidebar"
+  local name folder uri
+  for name in DEVELOPMENT DOWNLOAD DOCUMENTS; do
+    if grep -qsxF "$name" "$given"; then continue; fi
+    # The last two may have another name, in the language of the system.
+    if [[ "$name" == DEVELOPMENT ]]; then folder="$HOME/Development"; else folder="$(xdg-user-dir "$name" 2>/dev/null || true)"; fi
+    # The home itself is the answer for those that are switched off.
+    if [[ ! -d "$folder" || "${folder%/}" == "${HOME%/}" ]]; then continue; fi
+    if ((DRY)); then say "+ $file: $folder"; continue; fi
+    uri="file://$(jq -rn --arg path "${folder%/}" '$path | split("/") | map(@uri) | join("/")')" || return 1
+    mkdir -p "$(dirname "$file")" "$(dirname "$given")"
+    # After the address there may be a name chosen by the person.
+    if ! cut -d' ' -f1 "$file" 2>/dev/null | grep -qxF "$uri"; then
+      # A last line without its end would swallow this one.
+      if [[ -s "$file" && -n "$(tail -c1 "$file")" ]]; then echo >>"$file"; fi
+      echo "$uri" >>"$file"
+    fi
+    echo "$name" >>"$given"
+  done
+}
+
 # "Open Terminal Here" of Thunar asks Xfce which terminal to use, and there it is nobody's
 # job to say so. One that was already chosen stays.
 terminal() {
@@ -563,6 +587,7 @@ configure() {
     desktop weather off
   fi
   run mkdir -p "$HOME/Development"
+  try "$(t "Folders on the left of Thunar")" sidebar
   desktop wallpaper-folders
   run systemctl --user daemon-reload
   # The ssh agent, with the passwords in the keyring. hypr/environment.lua says where it is.
