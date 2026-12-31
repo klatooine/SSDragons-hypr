@@ -1,0 +1,330 @@
+use std::{collections::BTreeMap, fs, io::ErrorKind};
+
+use serde::Deserialize;
+use toml_edit::{DocumentMut, Item, Table, value};
+
+use crate::{Failure, Res, at, equalizer::Equalizer, paths::{self, Paths}, theme::Theme};
+
+/// What happens with the theme, or with its wallpaper, when the computer boots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OnBoot {
+    /// The one that was chosen.
+    Fixed,
+    /// A different one each time. Wallpapers only ever come from their own theme.
+    Random,
+}
+
+/// How windows move, if not as the theme does.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Animations {
+    #[default]
+    Theme,
+    Smooth,
+    Fast,
+    Sharp,
+    Off,
+}
+
+/// How a window appears.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Entrance {
+    #[default]
+    Theme,
+    Pop,
+    Slide,
+    Fade,
+}
+
+/// How one workspace gives way to another.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Travel {
+    #[default]
+    Theme,
+    Slide,
+    Vertical,
+    Fade,
+}
+
+/// Where the weather is asked for.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Place {
+    pub name: String,
+    pub latitude: f64,
+    pub longitude: f64,
+}
+
+/// What was chosen for a monitor, by what it is (`desc:Dell Inc. U2720Q 123`), so that it
+/// does not matter where it is plugged in, or by its connector: `eDP-1`, `DP-1`...
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Screen {
+    /// `2560x1440@143.86`
+    pub mode: String,
+    pub scale: f64,
+    /// Where its corner is among the others, `1920x0`, or `mirror:eDP-1` to show the same as
+    /// that one. Older versions wrote a side: `right`, `left`, `up`, `down`. Without it,
+    /// Hyprland decides.
+    #[serde(default)]
+    pub position: Option<String>,
+    /// How it is turned, with Hyprland's numbers: 1 is on its right side, 2 upside down and
+    /// 3 on its left side. From 4 to 7, the same as in a mirror.
+    #[serde(default)]
+    pub transform: u8,
+}
+
+/// The sides that older versions wrote.
+pub const SIDES: [&str; 4] = ["left", "right", "up", "down"];
+
+/// Minutes offered for the screensaver, and for the lock counted from it.
+pub const SCREENSAVER: [u16; 3] = [5, 10, 15];
+pub const LOCK_AFTER: [u16; 3] = [0, 5, 10];
+
+/// The swipes on the touchpad whose job can be chosen, and what each one does if nobody says.
+/// Three fingers sideways always change workspace: hypr/gestures.lua.
+pub const GESTURES: [(&str, &str); 6] = [("three_up", "apps"), ("three_down", "workspaces"), ("four_up", "maximize"), ("four_down", "terminal"), ("four_left", "nothing"), ("four_right", "nothing")];
+/// What they can do.
+pub const GESTURE_JOBS: [&str; 10] = ["nothing", "apps", "workspaces", "launcher", "terminal", "maximize", "fullscreen", "close", "notices", "settings"];
+
+/// What the person chooses. An empty file is fine: everything has a default.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Prefs {
+    /// `en`, or the name of a file in `i18n`.
+    pub language: String,
+    /// Keyboard layout, as Hyprland and XKB name it.
+    pub keyboard: String,
+    pub theme: String,
+    pub boot_theme: OnBoot,
+    pub boot_wallpaper: OnBoot,
+    /// Which themes take part in the random one, if not as each theme says.
+    pub rotation: BTreeMap<String, bool>,
+    /// From 0 (opaque) to 40.
+    pub transparency: u8,
+    pub blur: bool,
+    /// Idle minutes until the screensaver: 5, 10 or 15.
+    pub screensaver: u16,
+    /// Minutes from the screensaver to the lock. 0: both at once.
+    pub lock_after: u16,
+    /// Uses the animated scene of the theme as the wallpaper too.
+    pub animated_wallpaper: bool,
+    /// Watts of the board, disks and fans, which cannot be measured.
+    pub other_watts: u16,
+    pub animations: Animations,
+    /// 100 is the normal speed; 200, twice as fast.
+    pub animation_speed: u16,
+    pub window_entrance: Entrance,
+    pub workspace_travel: Travel,
+    /// Warmer light, to rest the eyes.
+    pub night_light: bool,
+    /// It comes and goes with the sun of the city of the weather. Wins over the one above.
+    pub night_by_sun: bool,
+    /// Kelvin: the lower, the warmer.
+    pub night_warmth: u16,
+    /// How the sound comes out.
+    pub equalizer: Equalizer,
+    /// Swaps the key next to the 1 and the one next to the left Shift on the Apple keyboard.
+    pub swap_mac_keys: bool,
+    /// The page follows the finger on the wheel. The touchpad always does.
+    pub invert_mouse_scroll: bool,
+    /// Of the ones in `GESTURES`, those that were changed.
+    pub gestures: BTreeMap<String, String>,
+    /// Installs critical security updates on its own.
+    pub security_updates: bool,
+    /// Tells once a day about the rest.
+    pub update_notices: bool,
+    pub place: Option<Place>,
+    pub screens: BTreeMap<String, Screen>,
+    /// The monitors that workspaces do not change, named as in `screens`.
+    pub fixed_screens: Vec<String>,
+    /// The wallpaper chosen in each theme.
+    pub wallpapers: BTreeMap<String, String>,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            language: "en".into(),
+            keyboard: "us".into(),
+            theme: "space".into(),
+            boot_theme: OnBoot::Random,
+            boot_wallpaper: OnBoot::Random,
+            rotation: BTreeMap::new(),
+            transparency: 14,
+            blur: true,
+            screensaver: 5,
+            lock_after: 5,
+            animated_wallpaper: false,
+            other_watts: 25,
+            animations: Animations::Theme,
+            animation_speed: 100,
+            window_entrance: Entrance::Theme,
+            workspace_travel: Travel::Theme,
+            night_light: false,
+            night_by_sun: false,
+            night_warmth: 4200,
+            equalizer: Equalizer::Flat,
+            swap_mac_keys: false,
+            invert_mouse_scroll: true,
+            gestures: BTreeMap::new(),
+            security_updates: true,
+            update_notices: true,
+            place: None,
+            screens: BTreeMap::new(),
+            fixed_screens: Vec::new(),
+            wallpapers: BTreeMap::new(),
+        }
+    }
+}
+
+impl Prefs {
+    /// Whether that theme can come up at random.
+    pub fn rotates(&self, theme: &Theme) -> bool {
+        self.rotation.get(&theme.id).copied().unwrap_or(theme.rotation)
+    }
+
+    /// The job of each swipe, in order.
+    pub fn gestures(&self) -> [(&'static str, &str); GESTURES.len()] {
+        GESTURES.map(|(name, usual)| (name, self.gestures.get(name).map_or(usual, String::as_str)))
+    }
+
+    fn parse(text: &str) -> Res<Self> {
+        let a: Self = toml::from_str(text).map_err(|e| Failure(e.to_string()))?;
+        if a.transparency > 40 {
+            return Err("transparency has to be between 0 and 40.".into());
+        }
+        if !SCREENSAVER.contains(&a.screensaver) {
+            return Err("screensaver has to be 5, 10 or 15 minutes.".into());
+        }
+        if !LOCK_AFTER.contains(&a.lock_after) {
+            return Err("lock_after has to be 0, 5 or 10 minutes.".into());
+        }
+        if !(50..=200).contains(&a.animation_speed) {
+            return Err("animation_speed has to be between 50 and 200.".into());
+        }
+        if !(2500..=6000).contains(&a.night_warmth) {
+            return Err("night_warmth has to be between 2500 and 6000.".into());
+        }
+        if a.place.as_ref().is_some_and(|p| !(-90.0..=90.0).contains(&p.latitude) || !(-180.0..=180.0).contains(&p.longitude)) {
+            return Err("place has a latitude or a longitude that does not exist.".into());
+        }
+        for (name, s) in &a.screens {
+            let mode = s.mode.split_once('@').and_then(|(size, rate)| Some((size.split_once('x')?, rate)));
+            let good = mode.is_some_and(|((w, h), rate)| w.parse::<u32>().is_ok() && h.parse::<u32>().is_ok() && rate.parse::<f32>().is_ok());
+            if !good || !(0.5..=4.0).contains(&s.scale) {
+                return Err(Failure(format!("screens: \"{name}\" needs a mode such as 1920x1080@60 and a scale from 0.5 to 4.")));
+            }
+        }
+        if let Some((name, _)) = a.screens.iter().find(|(_, s)| s.transform > 7) {
+            return Err(Failure(format!("screens: \"{name}\" has a transform that does not exist. They go from 0 to 7.")));
+        }
+        for s in a.screens.values().filter_map(|s| s.position.as_deref()) {
+            let connector = |c: &str| !c.is_empty() && c.len() <= 40 && c.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+            let corner = |c: &str| c.split_once('x').is_some_and(|(x, y)| [x, y].iter().all(|n| n.parse::<i32>().is_ok_and(|n| n.abs() <= 100_000)));
+            if !SIDES.contains(&s) && !corner(s) && !s.strip_prefix("mirror:").is_some_and(connector) {
+                return Err(Failure(format!("screens: \"{s}\" is not a position. They are such as 1920x0, left, right, up, down and mirror:<connector>.")));
+            }
+        }
+        if a.fixed_screens.iter().any(|k| k.trim().is_empty() || k.len() > 200) {
+            return Err("fixed_screens: each one is a connector, such as DP-1, or desc: and the description of the monitor.".into());
+        }
+        for (name, job) in &a.gestures {
+            if !GESTURES.iter().any(|(g, _)| g == name) || !GESTURE_JOBS.contains(&job.as_str()) {
+                let names = GESTURES.map(|(g, _)| g).join(", ");
+                return Err(Failure(format!("gestures: \"{name} = {job}\" is not right. They are {names}, and each one can do: {}.", GESTURE_JOBS.join(", "))));
+            }
+        }
+        // Both end up in generated files and in paths.
+        let plain = |s: &str| !s.is_empty() && s.len() <= 40 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_,()".contains(&b));
+        if !plain(&a.language) || !plain(&a.keyboard) {
+            return Err("language and keyboard are short names such as en or es.".into());
+        }
+        Ok(a)
+    }
+
+    pub fn load(paths: &Paths) -> Res<Self> {
+        match fs::read_to_string(&paths.settings) {
+            Ok(t) => Self::parse(&t).map_err(|e| Failure(format!("{}: {e}", paths.settings.display()))),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => at(&paths.settings, Err(e)),
+        }
+    }
+}
+
+/// Changes a single value and leaves the rest, comments included, as it was.
+pub fn update(paths: &Paths, key: &[&str], new: impl Into<toml_edit::Value>) -> Res<Prefs> {
+    let new = new.into();
+    edit(paths, |doc| match key {
+        [k] => {
+            doc[*k] = value(new);
+            Ok(())
+        }
+        [section, k] => {
+            let table = doc.entry(section).or_insert(Item::Table(Table::new()));
+            let table = table.as_table_like_mut().ok_or_else(|| Failure(format!("\"{section}\" has to be a section.")))?;
+            table.insert(k, value(new));
+            Ok(())
+        }
+        _ => Err("Unknown setting.".into()),
+    })
+}
+
+/// Without a place there is no weather.
+pub fn set_place(paths: &Paths, place: Option<&Place>) -> Res<Prefs> {
+    edit(paths, |doc| {
+        doc.remove("place");
+        if let Some(p) = place {
+            let mut t = Table::new();
+            t["name"] = value(p.name.as_str());
+            t["latitude"] = value(p.latitude);
+            t["longitude"] = value(p.longitude);
+            doc.insert("place", Item::Table(t));
+        }
+        Ok(())
+    })
+}
+
+/// `None`: back to what the computer decides by itself.
+pub fn set_screen(paths: &Paths, name: &str, screen: Option<&Screen>) -> Res<Prefs> {
+    edit(paths, |doc| {
+        let all = doc.entry("screens").or_insert(Item::Table(Table::new()));
+        let all = all.as_table_like_mut().ok_or("\"screens\" has to be a section.")?;
+        all.remove(name);
+        if let Some(s) = screen {
+            let mut t = toml_edit::InlineTable::new();
+            t.insert("mode", s.mode.as_str().into());
+            t.insert("scale", s.scale.into());
+            if let Some(p) = &s.position {
+                t.insert("position", p.as_str().into());
+            }
+            if s.transform != 0 {
+                t.insert("transform", i64::from(s.transform).into());
+            }
+            all.insert(name, value(t));
+        }
+        Ok(())
+    })
+}
+
+/// The monitors that workspaces do not change.
+pub fn set_fixed(paths: &Paths, all: &[String]) -> Res<Prefs> {
+    update(paths, &["fixed_screens"], all.iter().map(String::as_str).collect::<toml_edit::Value>())
+}
+
+fn edit(paths: &Paths, change: impl FnOnce(&mut DocumentMut) -> Res<()>) -> Res<Prefs> {
+    let text = match fs::read_to_string(&paths.settings) {
+        Ok(t) => t,
+        Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
+        Err(e) => return at(&paths.settings, Err(e)),
+    };
+    let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| Failure(e.to_string()))?;
+    change(&mut doc)?;
+    let text = doc.to_string();
+    let prefs = Prefs::parse(&text)?;
+    paths::write_file(&paths.settings, &text)?;
+    Ok(prefs)
+}

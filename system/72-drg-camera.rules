@@ -1,0 +1,6 @@
+# The webcam stays closed until it is switched on in the bar: system/camera.sh.
+# After 70-uaccess.rules, which hands it to whoever is at the computer, and before
+# 73-seat-late.rules, which does it.
+ACTION=="remove", GOTO="drg_camera_end"
+SUBSYSTEM=="video4linux|media", TEST!="/run/drg-camera/on", TAG-="uaccess", OWNER="root", GROUP="root", MODE="0600"
+LABEL="drg_camera_end"

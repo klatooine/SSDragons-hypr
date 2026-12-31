@@ -1,0 +1,16 @@
+# Known problems in the libraries. Apart from the rest: a new one is not the fault of whoever pushes.
+name: audit
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  libraries:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit
+        working-directory: rust

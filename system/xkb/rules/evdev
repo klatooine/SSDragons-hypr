@@ -1,0 +1,6 @@
+// The installer puts this folder in /etc/xkb, where every program looks first.
+// It adds one option to those that come with the system.
+! option = keycodes
+  drg:swap_mac_keys = +drg(swap_mac_keys)
+
+! include %S/evdev

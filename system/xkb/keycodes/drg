@@ -1,0 +1,6 @@
+// The key next to the 1 and the one next to the left Shift, each in the place of the
+// other. Some Apple keyboards come with them changed: º instead of <.
+partial xkb_keycodes "swap_mac_keys" {
+  <TLDE> = 94;
+  <LSGT> = 49;
+};

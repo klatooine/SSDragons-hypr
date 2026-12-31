@@ -1,0 +1,42 @@
+title = "Your wallpaper"
+order = 8
+logo = "logo.png"
+rotation = false        # among the random ones only if it is chosen in the settings
+from_wallpaper = true   # the colors below are only for when the picture cannot be read
+
+[windows]
+corners = "round"
+size = 14
+border = 2
+gap = 12
+glow = 0
+
+[bar]
+workspaces = "dots"
+meters = "gradient"
+
+[fonts]
+ui = "Nunito"
+mono = "JetBrains Mono"
+size = 16
+
+[motion]
+style = "smooth"
+
+[colors]
+bar = "#0f1118"
+panel = "#151824"
+window = "#12141e"
+raised = "#2c3247"
+line = "#4c5570"
+edge = "#a9b8e840"
+text = "#f0f2f8"
+muted = "#bcc3d6"
+accent = "#a9b8e8"
+second = "#b9a8e0"
+ink = "#10131f"
+alert = "#f0906e"
+
+[terminal]
+normal = ["#242938", "#f08a8a", "#8fcf9a", "#e6c98a", "#8fb4ea", "#d3a3d8", "#7fcfd0", "#d6dae6"]
+bright = ["#6a7390", "#f7a8a8", "#aee0b6", "#f2dcaa", "#b0caf4", "#e4bfe8", "#a0e0e0", "#f0f2f8"]

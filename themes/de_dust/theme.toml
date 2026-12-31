@@ -1,0 +1,46 @@
+title = "de_dust"
+order = 6
+logo = "logo.png"
+rotation = false      # among the random ones only if it is chosen in the settings
+
+[windows]
+corners = "cut"
+size = 8
+border = 2
+gap = 10
+glow = 18
+active_border = ["#f0a63c", "#6fa8dc"]   # one side and the other
+
+[bar]
+workspaces = "numbers"
+meters = "blocks"
+
+[fonts]
+ui = "Chakra Petch"
+mono = "JetBrains Mono"
+size = 16
+
+[motion]
+style = "fast"
+
+[colors]
+bar = "#14160f"
+panel = "#1b1e15"
+window = "#14160f"
+raised = "#3a4030"
+line = "#5d6549"
+edge = "#f0a63c59"
+text = "#f3efe0"
+muted = "#c6c4a8"
+accent = "#f5a83c"
+second = "#7fb4e6"
+ink = "#241500"
+alert = "#ff6b52"
+
+[terminal]
+normal = ["#262a1e", "#ff6b52", "#a9c46c", "#f5a83c", "#7fb4e6", "#d79ac0", "#63c5b5", "#dcd8c4"]
+bright = ["#7c8468", "#ff9580", "#c4da90", "#ffc774", "#a8cdf0", "#e8b9d6", "#90dccf", "#f3efe0"]
+
+[scene]
+base = "wallpapers/de_dust-1.jpg"
+mask = "scene/mask.png"

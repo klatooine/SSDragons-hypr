@@ -1,0 +1,386 @@
+use std::{
+    env,
+    fs::{self, File, TryLockError},
+    io::Write,
+    os::unix::process::CommandExt,
+    path::{Path, PathBuf},
+    process::{Command, ExitCode, Stdio},
+    thread,
+    time::Duration,
+};
+
+use drg_core::{
+    Failure, Res,
+    apply::{apply, load, run_quiet, tell},
+    boot, calc, camera, capture, equalizer::Equalizer, game, hello, i18n, night,
+    paths::{self, Paths},
+    settings::{self, Prefs},
+    system::{CpuMeter, Sensor, Watts},
+    theme::{self, Theme},
+    wallpapers, weather,
+};
+
+const HELP: &str = "\
+Look
+  drg theme                       the themes there are
+  drg theme <name>|next           change the theme
+  drg wallpaper                   the wallpapers of this theme
+  drg wallpaper <file>|next       change the wallpaper
+  drg wallpaper add <picture>...  add wallpapers to this theme
+      --theme <name>                  ...to another theme
+                                  they are the pictures in ~/Documents/wallpapers/<theme>
+  drg transparency <0-40>         how much shows through
+  drg blur on|off
+  drg night-light on|off|toggle   warmer light
+  drg night-light sun             the same, following the sun of your city
+  drg night-light <2500-6000>     how warm, in kelvin
+  drg equalizer                   the one in use, and the ones there are
+  drg equalizer flat|natural|bass|rock|pop|voice
+                                  flat is the sound as it comes
+  drg language <en|es>
+  drg keyboard <us|es|fr|...>
+  drg mac-keys on|off             swaps the º and < keys of a Mac
+  drg mouse-scroll inverted|normal
+                                  inverted follows your finger, as on a phone
+  drg gesture                     what each swipe on the touchpad does
+  drg gesture <which> <what>      changes it: drg gesture three_up apps
+  drg camera on|off               the webcam; off, no program can open it
+  drg weather <city>|auto|off     auto finds the city by the internet connection
+Every boot
+  drg boot-theme fixed|random
+  drg boot-wallpaper fixed|random     always among those of the theme
+Idle
+  drg screensaver 5|10|15|show    minutes, or show it now
+  drg lock-after 0|5|10           minutes after the screensaver; 0 is both at once
+  drg lock                        lock now
+Games
+  drg game on|off|toggle          no effects, no notifications, full power
+  drg play <command>...           the same, only while that game runs
+                                  Steam launch options: drg play %command%
+Other
+  drg panel <name>                launcher, menu, workspaces, calendar, system, themes, sound, settings,
+                                  power, notices, music, clipboard or help
+  drg system                      processor, graphics, memory, disk and watts
+  drg calc <sum>
+  drg hello                       the greeting of the terminal
+  drg check                       check themes and settings
+  drg update                      update everything: system, applications and drg
+  drg undo                        go back to how the system was before an update
+  drg capture area|screen|window|annotate|text|record
+                                  record again stops the recording
+  drg apply                       apply everything again
+  drg logout";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match run(&args) {
+        Ok(code) => code,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(args: &[&str]) -> Res<ExitCode> {
+    match args {
+        [] | ["help" | "-h" | "--help"] => println!("{HELP}"),
+        ["watts-service"] => watts_service()?,
+        ["play", command, rest @ ..] => return play(&Paths::from_env()?, command, rest),
+        _ => with_paths(&Paths::from_env()?, args)?,
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
+    let set = |key: &str, value: toml_edit::Value| settings::update(paths, &[key], value).and_then(|_| apply(paths));
+    let minutes = |n: &str| n.parse::<i64>().map_err(|_| Failure::from("That has to be a number of minutes."));
+    match args {
+        ["system"] => system(&Prefs::load(paths)?),
+        ["calc", rest @ ..] if !rest.is_empty() => {
+            load(paths)?; // for the way the language writes numbers
+            println!("{}", calc::solve(&rest.join(" "), i18n::decimal_comma()).ok_or("I cannot work that out.")?);
+        }
+        ["check"] => {
+            i18n::load(paths, &Prefs::load(paths)?.language)?;
+            let (themes, failures) = theme::all(paths)?;
+            for t in &themes {
+                println!("{:<12} {} wallpapers", t.id, wallpapers::of(t).len());
+            }
+            if !failures.is_empty() {
+                let list: Vec<String> = failures.iter().map(ToString::to_string).collect();
+                return Err(Failure(list.join("\n")));
+            }
+        }
+        // Each new terminal calls it.
+        ["hello"] => hello::say(paths)?,
+        ["apply"] => apply(paths)?,
+        ["theme"] => {
+            let (themes, current, _) = load(paths)?;
+            for t in &themes {
+                println!("{} {:<12} {}", if t.id == current.id { "*" } else { " " }, t.id, t.title);
+            }
+        }
+        ["theme", which] => {
+            let (themes, current, _) = load(paths)?;
+            let new = if *which == "next" {
+                let i = themes.iter().position(|t| t.id == current.id).unwrap_or(0);
+                &themes[(i + 1) % themes.len()]
+            } else {
+                find(&themes, which)?
+            };
+            set("theme", new.id.as_str().into())?;
+            println!("{}", new.title);
+        }
+        ["wallpaper"] => {
+            let (_, t, a) = load(paths)?;
+            let current = wallpapers::current(&t, &a);
+            for w in wallpapers::of(&t) {
+                println!("{} {}", if Some(&w) == current.as_ref() { "*" } else { " " }, w.file);
+            }
+        }
+        ["wallpaper", "add", rest @ ..] => add(paths, rest)?,
+        ["wallpaper", which] => {
+            let (_, t, a) = load(paths)?;
+            let w = if *which == "next" { wallpapers::next(&t, &a) } else { wallpapers::of(&t).into_iter().find(|w| w.file == *which) };
+            let w = w.ok_or_else(|| Failure(format!("{} does not have that wallpaper.", t.title)))?;
+            settings::update(paths, &["wallpapers", &t.id], w.file.as_str())?;
+            apply(paths)?;
+            println!("{}", w.file);
+        }
+        ["transparency", n] => set("transparency", n.parse::<i64>().map_err(|_| Failure::from("Transparency is a number from 0 to 40."))?.into())?,
+        ["blur", on @ ("on" | "off")] => set("blur", (*on == "on").into())?,
+        ["night-light", "toggle"] => {
+            let prefs = Prefs::load(paths)?;
+            if prefs.night_by_sun {
+                night::toggle(paths, &prefs)?;
+                night::put(night::now(paths, &prefs));
+            } else {
+                set("night_light", (!prefs.night_light).into())?;
+            }
+        }
+        ["night-light", what @ ("on" | "off" | "sun")] => {
+            night::forget(paths);
+            settings::update(paths, &["night_by_sun"], *what == "sun")?;
+            set("night_light", (*what == "on").into())?;
+        }
+        ["night-light", kelvin] => set("night_warmth", kelvin.parse::<i64>().map_err(|_| Failure::from("The warmth goes from 2500 to 6000."))?.into())?,
+        ["equalizer"] => {
+            let now = Prefs::load(paths)?.equalizer;
+            for e in Equalizer::ALL {
+                println!("{} {}", if e == now { "*" } else { " " }, e.id());
+            }
+        }
+        ["equalizer", which] => {
+            let all = Equalizer::ALL.map(Equalizer::id);
+            if !all.contains(which) {
+                return Err(Failure(format!("There is no equalizer \"{which}\". There are: {}.", all.join(", "))));
+            }
+            set("equalizer", (*which).into())?;
+        }
+        ["camera", on @ ("on" | "off")] => camera::switch(*on == "on")?,
+        ["capture", what] => capture::run(paths, what)?,
+        ["undo"] => {
+            let e = Command::new("bash").arg(paths.repo.join("install.sh")).arg("--undo").exec();
+            return Err(Failure(format!("Cannot open the installer: {e}")));
+        }
+        // The installer calls it.
+        ["wallpaper-folders"] => {
+            for t in theme::all(paths)?.0 {
+                wallpapers::hand_out(&t)?;
+                println!("{}", t.own.display());
+            }
+        }
+        ["language", which] => {
+            let all = i18n::all(paths);
+            if !all.iter().any(|l| l == which) {
+                return Err(Failure(format!("There is no \"{which}\". There are: {}.", all.join(", "))));
+            }
+            set("language", (*which).into())?;
+        }
+        ["keyboard", which] => set("keyboard", (*which).into())?,
+        ["mac-keys", on @ ("on" | "off")] => set("swap_mac_keys", (*on == "on").into())?,
+        ["mouse-scroll", way @ ("inverted" | "normal")] => set("invert_mouse_scroll", (*way == "inverted").into())?,
+        ["gesture"] => {
+            for (name, job) in Prefs::load(paths)?.gestures() {
+                println!("{name:<12} {job}");
+            }
+            println!("\nThey can do: {}", settings::GESTURE_JOBS.join(", "));
+        }
+        ["gesture", which, job] => {
+            settings::update(paths, &["gestures", which], *job)?;
+            apply(paths)?;
+        }
+        ["weather", which, rest @ ..] => {
+            if *rest == ["--if-missing"] && Prefs::load(paths)?.place.is_some() {
+                return Ok(());
+            }
+            i18n::load(paths, &Prefs::load(paths)?.language)?;
+            let place = match *which {
+                "off" => None,
+                "auto" => Some(weather::locate()?),
+                city => Some(weather::find(city)?.into_iter().next().ok_or_else(|| Failure(format!("There is no city called {city}.")))?.0),
+            };
+            settings::set_place(paths, place.as_ref())?;
+            apply(paths)?;
+            println!("{}", place.map_or("off".into(), |p| p.name));
+        }
+        ["update"] => {
+            let e = Command::new("bash").arg(paths.repo.join("install.sh")).arg("--update").exec();
+            return Err(Failure(format!("Cannot open the installer: {e}")));
+        }
+        ["boot-theme", how @ ("fixed" | "random")] => set("boot_theme", (*how).into())?,
+        ["boot-wallpaper", how @ ("fixed" | "random")] => set("boot_wallpaper", (*how).into())?,
+        ["screensaver", "show"] => {
+            Command::new("drg-scene").spawn().map_err(|e| Failure(format!("Cannot open drg-scene: {e}")))?;
+        }
+        ["screensaver", n] => set("screensaver", minutes(n)?.into())?,
+        ["lock-after", n] => set("lock_after", minutes(n)?.into())?,
+        ["lock", rest @ ..] => lock(rest)?,
+        ["logout"] => logout(),
+        ["game", what @ ("on" | "off" | "toggle")] => {
+            let on = if *what == "toggle" { !game::is_on(paths) } else { *what == "on" };
+            game::set(paths, on)?;
+            println!("{}", if on { "on" } else { "off" });
+        }
+        // Hyprland calls it when the session starts.
+        ["boot"] => {
+            game::forget(paths);
+            boot::once(paths)?;
+            apply(paths)?;
+        }
+        ["panel", which] => tell("shell", which)?,
+        ["install"] => {
+            let e = Command::new("bash").arg(paths.repo.join("install.sh")).arg("--apps").exec();
+            return Err(Failure(format!("Cannot open the installer: {e}")));
+        }
+        _ => return Err(Failure(format!("I do not know that command.\n\n{HELP}"))),
+    }
+    Ok(())
+}
+
+fn find<'a>(themes: &'a [Theme], id: &str) -> Res<&'a Theme> {
+    themes.iter().find(|t| t.id == id).ok_or_else(|| {
+        let all: Vec<&str> = themes.iter().map(|t| t.id.as_str()).collect();
+        Failure(format!("There is no theme \"{id}\". There are: {}.", all.join(", ")))
+    })
+}
+
+fn add(paths: &Paths, args: &[&str]) -> Res<()> {
+    let (themes, current, _) = load(paths)?;
+    let (mut t, mut pictures) = (&current, Vec::new());
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match *arg {
+            "--theme" => t = find(&themes, rest.next().ok_or("Which theme?")?)?,
+            path => pictures.push(Path::new(path)),
+        }
+    }
+    if pictures.is_empty() {
+        return Err("Which picture do you want to add?".into());
+    }
+    // The first one of a new folder must not hide those that came with the theme.
+    wallpapers::hand_out(t)?;
+    for picture in pictures {
+        let w = wallpapers::add(picture, &t.own)?;
+        println!("{} -> {}", w.file, t.title);
+    }
+    Ok(())
+}
+
+/// One lock at a time in each session: two at once could leave one that nobody sees.
+/// `Ok(None)`: this session already has one.
+fn turn_to_lock() -> std::io::Result<Option<File>> {
+    let var = |name| env::var_os(name).ok_or_else(|| std::io::Error::other(format!("{name:?} is not set")));
+    let session = var("WAYLAND_DISPLAY")?.to_string_lossy().replace('/', "_");
+    let dir = PathBuf::from(var("XDG_RUNTIME_DIR")?).join("drg");
+    fs::create_dir_all(&dir)?;
+    // Without emptying it: it may be that of the lock in place.
+    let mut file = File::options().write(true).create(true).truncate(false).open(dir.join(format!("lock-{session}")))?;
+    match file.try_lock() {
+        Ok(()) => {
+            // For hypr/gestures.lua, to know that there is a lock.
+            let _ = file.set_len(0).and_then(|()| write!(file, "{}", std::process::id()));
+            Ok(Some(file))
+        }
+        Err(TryLockError::WouldBlock) => Ok(None),
+        Err(TryLockError::Error(e)) => Err(e),
+    }
+}
+
+/// Locks with our screen. If it cannot, hyprlock does it, so that the computer is
+/// never left open.
+fn lock(args: &[&str]) -> Res<()> {
+    let turn = match turn_to_lock() {
+        Ok(None) => return Ok(()),
+        Ok(turn) => turn,
+        // Better two locks than none.
+        Err(e) => {
+            eprintln!("{e}");
+            None
+        }
+    };
+    // They get the file too, so that the turn lasts as long as they do even if this ends first.
+    let hold = || turn.as_ref().and_then(|f| f.try_clone().ok()).map_or_else(Stdio::null, Stdio::from);
+    // Under the lock the screensaver would keep drawing for nobody.
+    run_quiet("pkill", &["-xf", "drg-scene"]);
+    if Command::new("drg-lock").args(args).stdin(hold()).status().is_ok_and(|s| s.success()) {
+        return Ok(());
+    }
+    match Command::new("hyprlock").stdin(hold()).status() {
+        Ok(s) if s.success() => Ok(()),
+        _ => Err("Neither drg-lock nor hyprlock could lock the session.".into()),
+    }
+}
+
+/// Asks the applications to close properly before leaving.
+fn logout() {
+    let nice = Command::new("hyprshutdown").stdin(Stdio::null()).status();
+    if !nice.is_ok_and(|s| s.success()) {
+        run_quiet("hyprctl", &["dispatch", "hl.dsp.exit()"]);
+    }
+}
+
+/// Game mode for as long as the game runs. The shell in between ignores the signal
+/// Steam sends to stop the game, so that game mode always gets turned off.
+fn play(paths: &Paths, command: &str, args: &[&str]) -> Res<ExitCode> {
+    let already = game::is_on(paths);
+    if let Err(e) = game::set(paths, true) {
+        eprintln!("{e}"); // the game matters more
+    }
+    let script = r#"trap : TERM INT HUP; "$@" & game=$!; while :; do wait "$game"; code=$?; kill -0 "$game" 2>/dev/null || break; done; [ "$DRG_KEEP" = 1 ] || drg game off >/dev/null; exit "$code""#;
+    let e = Command::new("sh").args(["-c", script, "drg-play", command]).args(args).env("DRG_KEEP", if already { "1" } else { "0" }).exec();
+    Err(Failure(format!("Cannot start {command}: {e}")))
+}
+
+fn system(a: &Prefs) {
+    let mut s = Sensor::new(a.other_watts);
+    s.read_now();
+    thread::sleep(Duration::from_millis(1000));
+    let m = s.read_now();
+    let n = |v: Option<f32>, u: &str| v.map_or("-".into(), |v| format!("{v:.0}{u}"));
+    let gb = |v: Option<u64>| v.map_or("-".into(), |v| format!("{:.1}", v as f64 / 1e9));
+    println!("CPU  {} {}", n(m.cpu, "%"), n(m.cpu_temp, "°"));
+    println!("GPU  {} {}", n(m.gpu, "%"), n(m.gpu_temp, "°"));
+    println!("RAM  {} of {} GB", gb(m.ram_used), gb(m.ram_total));
+    println!("SSD  {} of {} GB", gb(m.disk_used), gb(m.disk_total));
+    match m.watts {
+        Some(Watts::Real(w)) => println!("{w:.0} W"),
+        Some(Watts::Estimated(w)) => println!("≈{w:.0} W"),
+        None => println!("- W"),
+    }
+}
+
+/// systemd runs it as root. It only publishes whole watts every two seconds: at
+/// that resolution it is no use for spying on what the processor does.
+fn watts_service() -> Res<()> {
+    let output = Path::new("/run/drg/cpu-watts");
+    let mut c = CpuMeter::new();
+    loop {
+        if let Some(w) = c.watts() {
+            paths::write_file(output, &format!("{w:.0}\n"))?;
+        }
+        thread::sleep(Duration::from_secs(2));
+    }
+}

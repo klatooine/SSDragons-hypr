@@ -1,0 +1,38 @@
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libwayland-dev libxkbcommon-dev libpam0g-dev pkg-config sqlite3
+      - run: rustup toolchain install 1.100.1 --profile minimal --component clippy && rustup default 1.100.1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: rust-${{ hashFiles('rust/Cargo.lock') }}
+      - run: cargo clippy --workspace --all-targets --locked
+        working-directory: rust
+      - run: cargo test --workspace --locked
+        working-directory: rust
+  installer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck lua5.4 gnupg
+      - run: shellcheck -x install.sh tests/*.sh system/*.sh system/claude-desktop/build.sh hypr/scripts/*.sh
+      - run: for f in hypr/*.lua hypr/hosts/*.lua; do luac5.4 -p "$f"; done
+      - run: ./tests/installer.sh
+      # Ubuntu keeps modprobe elsewhere.
+      - run: sudo ln -sf /usr/sbin/modprobe /usr/bin/modprobe
+      - run: systemd-analyze verify system/brcmfmac-sleep.service

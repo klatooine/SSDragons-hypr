@@ -1,0 +1,34 @@
+# Repacks the .deb that Anthropic publishes for Debian and Ubuntu.
+# build.sh fills in the version, the address and the checksum, already verified.
+# shellcheck shell=bash disable=SC2034,SC2154
+pkgname=claude-desktop
+pkgver="${CLAUDE_VERSION//-/_}"
+pkgrel=1
+pkgdesc="Claude desktop app, repacked from Anthropic's official package"
+arch=(x86_64)
+url="https://claude.com/download"
+license=(custom)
+depends=(alsa-lib at-spi2-core gtk3 libayatana-appindicator libdrm libnotify libpipewire libsecret libxcb
+  libxtst mesa nss util-linux-libs xdg-desktop-portal xdg-utils)
+optdepends=("gnome-keyring: keeps the session open"
+  "bubblewrap: Claude Code sandbox" "socat: Claude Code sandbox"
+  "qemu-base: Cowork" "edk2-ovmf: Cowork" "virtiofsd: Cowork")
+options=(!strip !debug)
+source=("claude-desktop.deb::$CLAUDE_DEB")
+noextract=(claude-desktop.deb)
+sha256sums=("$CLAUDE_SHA256")
+
+package() {
+  local data sandbox
+  data="$(bsdtar -tf claude-desktop.deb | grep -m1 '^data\.tar')"
+  bsdtar -xOf claude-desktop.deb "$data" | bsdtar -xpf - -C "$pkgdir"
+  # What only makes sense with apt.
+  rm -rf "$pkgdir"/etc/{apt,cron.*,default} "$pkgdir"/usr/share/{lintian,keyrings}
+  # Folders that on Arch are links into /usr.
+  for data in bin sbin lib lib64; do
+    [[ ! -d "$pkgdir/$data" ]] || { cp -a "$pkgdir/$data" "$pkgdir/usr/" && rm -rf "${pkgdir:?}/$data"; }
+  done
+  chmod -R go-w "$pkgdir"
+  while IFS= read -r sandbox; do chmod 4755 "$sandbox"; done < <(find "$pkgdir" -name chrome-sandbox)
+  find "$pkgdir" -type d -empty -delete
+}

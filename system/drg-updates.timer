@@ -1,0 +1,11 @@
+[Unit]
+Description=Looks for updates once a day
+
+[Timer]
+OnCalendar=daily
+# If the computer was off, as soon as it is on.
+Persistent=true
+RandomizedDelaySec=20min
+
+[Install]
+WantedBy=timers.target

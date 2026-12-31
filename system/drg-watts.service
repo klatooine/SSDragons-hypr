@@ -1,0 +1,25 @@
+# Only root can read what the processor draws. This service reads it and publishes
+# whole watts in /run/drg/cpu-watts so that the bar can see them.
+# The program has to be in /usr/local/bin and belong to root: in your home folder,
+# any program of yours could replace it and run as root.
+[Unit]
+Description=Processor power draw for the bar
+
+[Service]
+ExecStart=/usr/local/bin/drg watts-service
+RuntimeDirectory=drg
+RuntimeDirectoryMode=0755
+Restart=on-failure
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallFilter=@system-service
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

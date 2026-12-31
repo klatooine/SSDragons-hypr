@@ -1,0 +1,46 @@
+title = "Ember"
+order = 4
+logo = "logo.png"
+rotation = false      # among the random ones only if it is chosen in the settings
+
+[windows]
+corners = "cut"
+size = 10
+border = 2
+gap = 12
+glow = 26
+active_border = ["#ff7a3d", "#e0294a"]
+
+[bar]
+workspaces = "slanted"
+meters = "gradient"
+
+[fonts]
+ui = "Chakra Petch"
+mono = "JetBrains Mono"
+size = 16
+
+[motion]
+style = "fast"
+
+[colors]
+bar = "#120a0a"
+panel = "#1a0f0e"
+window = "#150c0c"
+raised = "#3d2019"
+line = "#6b3526"
+edge = "#ff7a3d59"
+text = "#fbeee8"
+muted = "#d6b4a8"
+accent = "#ff8a50"
+second = "#ff5a6e"
+ink = "#2b0b02"
+alert = "#ff5470"
+
+[terminal]
+normal = ["#2c1814", "#ff5f6b", "#a8c97f", "#ffb07a", "#8fa8d8", "#e58fb0", "#7fc4c0", "#ead5cc"]
+bright = ["#8a5a4a", "#ff8a90", "#c2dd9c", "#ffc79e", "#b0c4ea", "#f2b0c8", "#a4dad6", "#fbeee8"]
+
+[scene]
+base = "wallpapers/ember-1.jpg"
+mask = "scene/mask.png"

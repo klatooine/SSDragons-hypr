@@ -1,0 +1,23 @@
+//! Parts shared by the shell, the screensaver and the lock screen.
+pub mod apps;
+pub mod arrange;
+pub mod notices;
+pub mod tray;
+pub mod clips;
+pub mod scene;
+pub mod look;
+pub mod icons;
+pub mod music;
+pub mod names;
+pub mod overview;
+pub mod feeds;
+pub mod devices;
+pub mod bluetooth;
+pub mod netbird;
+pub mod power;
+pub mod wifi;
+pub mod latest;
+pub mod screens;
+pub mod choices;
+pub mod certificates;
+pub mod updates;

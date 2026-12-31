@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=SSDragons-hypr
+Description=The logo of SSDragons-hypr, and the password of the disk
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/drg
+ScriptFile=/usr/share/plymouth/themes/drg/drg.script

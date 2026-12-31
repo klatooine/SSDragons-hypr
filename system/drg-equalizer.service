@@ -1,0 +1,21 @@
+# ~/.config/systemd/user/drg-equalizer.service
+# The equalizer of the sound panel. drg starts it and stops it (rust/core/src/equalizer.rs),
+# which is also where the file it reads comes from. With "Flat" it is not running.
+[Unit]
+Description=drg equalizer
+BindsTo=pipewire.service
+After=pipewire.service pipewire-session-manager.service
+# Going back and forth to compare starts it many times in a row.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/pipewire -c %S/drg/equalizer.conf
+Restart=on-failure
+RestartSec=2
+Slice=session.slice
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

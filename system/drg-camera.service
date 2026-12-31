@@ -1,0 +1,10 @@
+# The switch of the webcam: it works while this is started. It is never enabled, so each
+# start of the computer begins with the camera off. system/drg.rules lets the bar use it.
+[Unit]
+Description=The webcam, while it is switched on
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/drg/camera.sh on
+ExecStop=/usr/local/lib/drg/camera.sh off

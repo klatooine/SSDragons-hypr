@@ -1,0 +1,44 @@
+title = "Space"
+order = 1
+logo = "logo.png"
+
+[windows]
+corners = "round"   # round | cut | square
+size = 16             # size of the corner, in pixels
+border = 2
+gap = 14              # space between windows
+glow = 0                # glow of color around it; 0 = normal shadow
+
+[bar]
+workspaces = "dots"  # dots | slanted | numbers
+meters = "plain"     # plain | gradient | blocks
+
+[fonts]
+ui = "Nunito"
+mono = "JetBrains Mono"
+size = 16
+
+[motion]
+style = "smooth"        # smooth | fast | sharp
+
+[colors]
+bar = "#0a2120"
+panel = "#0f2b2a"
+window = "#0c2423"
+raised = "#1c4442"
+line = "#2d5f5b"
+edge = "#6fd0c429"
+text = "#f6ecd8"
+muted = "#b3c9bf"
+accent = "#bda8ff"
+second = "#6fd0c4"
+ink = "#150f2b"
+alert = "#f0906e"
+
+[terminal]
+normal = ["#12302f", "#ec8268", "#8fc98f", "#f2c572", "#7fb4cf", "#d3a3bd", "#6fd0c4", "#dfe3d2"]
+bright = ["#4f7571", "#f59c84", "#a8dba6", "#f8d890", "#9ccae2", "#e5bcd1", "#92e4da", "#f6ecd8"]
+
+[scene]
+base = "wallpapers/crew-cabin.jpg"
+mask = "scene/mask.png"

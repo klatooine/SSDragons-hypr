@@ -1,0 +1,45 @@
+title = "Neon Tokyo"
+order = 2
+logo = "logo.png"
+
+[windows]
+corners = "cut"
+size = 16
+border = 2
+gap = 10
+glow = 36
+active_border = ["#22dcf5", "#ff4fc8"]   # two colors = gradient
+
+[bar]
+workspaces = "slanted"
+meters = "gradient"
+
+[fonts]
+ui = "Chakra Petch"
+mono = "JetBrains Mono"
+size = 16
+
+[motion]
+style = "fast"
+
+[colors]
+bar = "#090718"
+panel = "#0f0b24"
+window = "#0b081c"
+raised = "#2a1c58"
+line = "#4d3490"
+edge = "#22dcf580"
+text = "#f5f2ff"
+muted = "#bfb7ea"
+accent = "#ff4fc8"
+second = "#22dcf5"
+ink = "#2a0320"
+alert = "#ff9a3c"
+
+[terminal]
+normal = ["#1b1440", "#ff5f87", "#5df2a8", "#ffb454", "#5c9dff", "#ff4fc8", "#22dcf5", "#d9d3f7"]
+bright = ["#6a5aa8", "#ff87a5", "#8bffc5", "#ffd08a", "#8cbcff", "#ff86db", "#7aecff", "#f5f2ff"]
+
+[scene]
+base = "wallpapers/tokyo-1.jpg"
+mask = "scene/mask.png"

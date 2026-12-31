@@ -1,0 +1,14 @@
+# /etc/systemd/system/brcmfmac-sleep.service
+[Unit]
+Description=Unload brcmfmac WiFi driver around suspend (BCM43602 firmware hangs on resume)
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/modprobe -r brcmfmac_wcc brcmfmac
+ExecStop=/usr/bin/modprobe brcmfmac
+
+[Install]
+WantedBy=sleep.target

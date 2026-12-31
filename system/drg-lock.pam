@@ -1,0 +1,4 @@
+#%PAM-1.0
+# /etc/pam.d/drg-lock: the lock screen asks for the same password as the login.
+auth     include  system-auth
+account  include  system-auth

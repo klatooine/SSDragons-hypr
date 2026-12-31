@@ -1,0 +1,88 @@
+// Boot splash: the logo, a progress bar and, if the disk is encrypted, its password.
+Window.SetBackgroundTopColor(0.02, 0.07, 0.07);
+Window.SetBackgroundBottomColor(0.01, 0.03, 0.03);
+
+screen.w = Window.GetWidth();
+screen.h = Window.GetHeight();
+// On the Retina screen everything would be tiny.
+scale = 1;
+if (screen.h > 1500) scale = 2;
+
+fun load(name) {
+  image = Image(name);
+  if (scale == 1) return image;
+  return image.Scale(image.GetWidth() * scale, image.GetHeight() * scale);
+}
+fun place(image, y) {
+  sprite = Sprite(image);
+  sprite.SetPosition(screen.w / 2 - image.GetWidth() / 2, y, 1);
+  return sprite;
+}
+
+logo.image = load("logo.png");
+logo.sprite = place(logo.image, screen.h * 0.42 - logo.image.GetHeight() / 2);
+bottom = screen.h * 0.76;
+
+track.image = load("track.png");
+track.sprite = place(track.image, bottom);
+bar.image = load("bar.png");
+bar.sprite = place(bar.image, bottom);
+bar.sprite.SetZ(2);
+bar.sprite.SetOpacity(0);
+
+fun on_progress(time, progress) {
+  width = Math.Int(bar.image.GetWidth() * progress);
+  if (width < 1) width = 1;
+  bar.sprite.SetImage(bar.image.Scale(width, bar.image.GetHeight()));
+  bar.sprite.SetOpacity(track.sprite.GetOpacity());
+}
+Plymouth.SetBootProgressFunction(on_progress);
+
+field.image = load("field.png");
+field.sprite = place(field.image, bottom - field.image.GetHeight() / 2);
+field.sprite.SetOpacity(0);
+dot.image = load("dot.png");
+dots = [];
+label.sprite = Sprite();
+label.sprite.SetZ(3);
+
+fun show_text(text) {
+  label.image = Image.Text(text, 0.96, 0.93, 0.85);
+  label.sprite.SetImage(label.image);
+  label.sprite.SetPosition(screen.w / 2 - label.image.GetWidth() / 2, bottom + 48 * scale, 3);
+}
+
+fun show_bar(on) {
+  track.sprite.SetOpacity(on);
+  bar.sprite.SetOpacity(on);
+  field.sprite.SetOpacity(1 - on);
+}
+
+fun on_password(prompt, count) {
+  show_bar(0);
+  show_text(prompt);
+  shown = count;
+  if (shown > 14) shown = 14;
+  step = dot.image.GetWidth() * 1.5;
+  for (i = 0; i < 14; i++) {
+    if (!dots[i]) {
+      dots[i] = Sprite(dot.image);
+    }
+    dots[i].SetPosition(screen.w / 2 - shown * step / 2 + i * step, bottom - dot.image.GetHeight() / 2, 3);
+    if (i < shown) dots[i].SetOpacity(1);
+    else dots[i].SetOpacity(0);
+  }
+}
+Plymouth.SetDisplayPasswordFunction(on_password);
+
+fun on_normal() {
+  show_bar(1);
+  label.sprite.SetImage(Image.Text("", 1, 1, 1));
+  for (i = 0; i < 14; i++) {
+    if (dots[i]) dots[i].SetOpacity(0);
+  }
+}
+Plymouth.SetDisplayNormalFunction(on_normal);
+
+fun on_message(text) { show_text(text); }
+Plymouth.SetMessageFunction(on_message);

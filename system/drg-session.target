@@ -1,0 +1,7 @@
+# ~/.config/systemd/user/drg-session.target
+# Lets the services of the desktop know that there is a screen.
+[Unit]
+Description=drg desktop session
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target

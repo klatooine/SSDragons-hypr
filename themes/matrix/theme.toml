@@ -1,0 +1,48 @@
+# Colors and wallpapers: Matrix, by bjarneo (https://github.com/bjarneo/omarchy-matrix-theme).
+# Everything is green. In the terminal, errors are not red but white, the brightest thing there.
+title = "Matrix"
+order = 3
+logo = "logo-green.png"
+
+[windows]
+corners = "square"
+size = 0
+border = 1
+gap = 6
+glow = 0
+active_border = ["#00ff41ee", "#008f11ee"]
+
+[bar]
+workspaces = "numbers"
+meters = "blocks"
+
+[fonts]
+ui = "JetBrains Mono"
+mono = "JetBrains Mono"
+size = 15
+
+[motion]
+style = "sharp"
+
+[colors]
+bar = "#060104"
+panel = "#0a0506"
+window = "#0d0208"
+raised = "#003b00"
+line = "#247d25"
+edge = "#008f11"
+text = "#dcffdb"
+muted = "#86dd82"
+accent = "#00ff41"
+second = "#b8ffb7"
+ink = "#020001"
+alert = "#ff6b6b"      # of the desktop: this one has to be seen
+
+[terminal]
+foreground = "#00ff41"
+normal = ["#031f02", "#f6fff6", "#b8ffb7", "#86dd82", "#29c22f", "#5e9e59", "#83fc88", "#a3ffa4"]
+bright = ["#247d25", "#fcfffc", "#d0ffcf", "#b7f0b3", "#61dd5f", "#edfeec", "#afe1aa", "#dcffdb"]
+
+[scene]
+base = "scene/glyphs.png"
+mask = "scene/dragon.png"

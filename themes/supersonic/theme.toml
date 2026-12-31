@@ -1,0 +1,46 @@
+title = "Supersonic Dragons"
+order = 7
+logo = "logo.png"
+rotation = false      # among the random ones only if it is chosen in the settings
+
+[windows]
+corners = "cut"
+size = 14
+border = 2
+gap = 12
+glow = 34
+active_border = ["#19d3ff", "#ff3ef0"]   # the two lights of the logo
+
+[bar]
+workspaces = "slanted"
+meters = "gradient"
+
+[fonts]
+ui = "Chakra Petch"
+mono = "JetBrains Mono"
+size = 16
+
+[motion]
+style = "fast"
+
+[colors]
+bar = "#070616"
+panel = "#0c0a26"
+window = "#080719"
+raised = "#1b2260"
+line = "#2f4aa0"
+edge = "#19d3ff80"
+text = "#f0f6ff"
+muted = "#adbdea"
+accent = "#2fd2ff"
+second = "#ff5cf0"
+ink = "#00202c"
+alert = "#ff8a4c"
+
+[terminal]
+normal = ["#171a45", "#ff5f87", "#4fe6b0", "#ffb84d", "#4d9bff", "#ff5cf0", "#2fd2ff", "#d3dcf7"]
+bright = ["#6273b8", "#ff87a5", "#86f5cd", "#ffd080", "#86bcff", "#ff92f5", "#84e6ff", "#f0f6ff"]
+
+[scene]
+base = "wallpapers/supersonic-1.jpg"
+mask = "scene/mask.png"

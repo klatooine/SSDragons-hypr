@@ -1,0 +1,28 @@
+hl.config({
+  input = {
+    kb_layout = require("theme").keyboard,
+    natural_scroll = require("theme").invert_mouse_scroll, -- the mouse; the touchpad has its own
+    follow_mouse = 1,
+    repeat_delay = 300,
+    repeat_rate = 40,
+    touchpad = {
+      natural_scroll = true,
+      disable_while_typing = true,
+      tap_to_click = true,
+    },
+  },
+  gestures = { -- which ones there are: gestures.lua
+    workspace_swipe_distance = 300,
+    workspace_swipe_create_new = true,
+  },
+  binds = {
+    workspace_back_and_forth = false,
+    allow_workspace_cycles = true,
+  },
+})
+
+-- The key next to the 1 and the one next to the left Shift, swapped on the Apple
+-- keyboard. The option is ours: system/xkb.
+for _, name in ipairs(require("theme").swapped_keyboards) do
+  hl.device({ name = name, kb_layout = require("theme").keyboard, kb_options = "drg:swap_mac_keys" })
+end

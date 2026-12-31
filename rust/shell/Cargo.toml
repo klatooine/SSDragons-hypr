@@ -1,0 +1,30 @@
+[package]
+name = "shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "drg-scene"
+path = "src/bin/scene.rs"
+
+[[bin]]
+name = "drg-shell"
+path = "src/bin/shell/main.rs"
+
+[dependencies]
+drg_core = { path = "../core" }
+scenes = { path = "../scenes" }
+iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-skia", "smol", "wayland", "advanced", "canvas", "image-without-codecs", "svg", "crisp"] }
+iced_layershell = { version = "0.16", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "pnm", "webp"] }
+# iced_layershell 0.16 does not build with later betas.
+winit-core = "=0.31.0-beta.2"
+winit-common = "=0.31.0-beta.2"

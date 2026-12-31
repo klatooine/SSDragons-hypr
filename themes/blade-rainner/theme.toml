@@ -1,0 +1,50 @@
+# Colors and wallpapers: Blade Rainner, by Jan Wunsch, MIT (see LICENSE).
+# https://github.com/yumhum/omarchy-blade-rainner-theme
+# Two of the wallpapers have a sign without its letters.
+title = "Blade Rainner"
+order = 8
+logo = "logo.png"
+rotation = false      # among the random ones only if it is chosen in the settings
+
+[windows]
+corners = "round"
+size = 6
+border = 2
+gap = 10
+glow = 14
+active_border = ["#e0a062"]
+
+[bar]
+workspaces = "dots"
+meters = "plain"
+
+[fonts]
+ui = "Nunito"
+mono = "JetBrains Mono"
+size = 16
+
+[motion]
+style = "smooth"
+
+[colors]
+bar = "#0a0f11"
+panel = "#0e1417"
+window = "#0e1417"
+raised = "#223038"
+line = "#4a5f66"
+edge = "#e0a06240"
+text = "#e4edec"
+muted = "#a9b8bb"
+accent = "#e0a062"
+second = "#7ecfd4"
+ink = "#06090a"
+alert = "#f07168"
+
+[terminal]
+foreground = "#c6d2d2"
+normal = ["#1a2429", "#e05c52", "#7fa66a", "#d9a441", "#6aa7c4", "#c07fa8", "#7ecfd4", "#c6d2d2"]
+bright = ["#68797e", "#f07168", "#94bc7e", "#e8b857", "#82bbd6", "#d394bc", "#96dfe3", "#e4edec"]
+
+[scene]
+base = "wallpapers/1-midnight-market.webp"
+mask = "scene/mask.png"

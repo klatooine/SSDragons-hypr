@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["core", "scenes", "shell", "lock", "drg"]
+exclude = ["vendor"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+
+[profile.release]
+opt-level = 3
+lto = "thin" # "fat" takes several times longer and nobody would notice
+panic = "abort"
+strip = true
+overflow-checks = true
+
+# See vendor/README.md
+[patch.crates-io]
+iced_wgpu = { path = "vendor/iced_wgpu" }
+layershellev = { path = "vendor/layershellev" }
+sessionlockev = { path = "vendor/sessionlockev" }

@@ -1,0 +1,14 @@
+# The program is a copy in /usr/local/lib/drg that belongs to root: in your home folder,
+# any program of yours could replace it and run as root.
+[Unit]
+Description=Looks for updates and installs the critical security ones
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/drg/updates.sh
+Nice=15
+IOSchedulingClass=idle
+# Half an update is worse than a slow one.
+TimeoutStartSec=2h

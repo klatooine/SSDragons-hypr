@@ -1,0 +1,15 @@
+[package]
+name = "drg"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+drg_core = { path = "../core" }
+toml_edit = "0.25"
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,46 @@
+title = "Arctic"
+order = 5
+logo = "logo.png"
+rotation = false      # among the random ones only if it is chosen in the settings
+
+[windows]
+corners = "round"
+size = 12
+border = 2
+gap = 12
+glow = 0
+active_border = ["#7fe3ff", "#5ff0c0"]
+
+[bar]
+workspaces = "dots"
+meters = "plain"
+
+[fonts]
+ui = "Nunito"
+mono = "JetBrains Mono"
+size = 16
+
+[motion]
+style = "smooth"
+
+[colors]
+bar = "#071524"
+panel = "#0b1d30"
+window = "#091828"
+raised = "#173a58"
+line = "#2a567a"
+edge = "#7fe3ff33"
+text = "#eef7fc"
+muted = "#abc6d8"
+accent = "#7fe3ff"
+second = "#5ff0c0"
+ink = "#03202c"
+alert = "#ff8f8a"
+
+[terminal]
+normal = ["#12304a", "#ff8f8a", "#6fe0b0", "#e8d39a", "#7ab8ff", "#c0a8f5", "#7fe3ff", "#d3e4ee"]
+bright = ["#55809f", "#ffb0ac", "#95f0c8", "#f3e3b8", "#a4d0ff", "#d6c4ff", "#adeeff", "#eef7fc"]
+
+[scene]
+base = "wallpapers/arctic-1.jpg"
+mask = "scene/mask.png"
