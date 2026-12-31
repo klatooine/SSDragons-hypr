@@ -2,8 +2,12 @@
 //! output is in use, so that the outputs, their volumes and the choice of one stay the same.
 
 use std::{
+    f64::consts::PI,
     fmt::Write,
+    fs,
     process::{Command, Stdio},
+    thread,
+    time::Duration,
 };
 
 use serde::Deserialize;
@@ -20,8 +24,11 @@ pub const NODE: &str = "drg.equalizer";
 const UNIT: &str = "drg-equalizer.service";
 
 /// The center of each band, in hertz, and how wide they are.
-const BANDS: [u16; 10] = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
-const Q: f64 = 1.41;
+pub const BANDS: [u16; 16] = [25, 40, 60, 90, 140, 220, 330, 500, 800, 1200, 1900, 3000, 4500, 7000, 10000, 16000];
+const Q: f64 = 2.7;
+/// What each band goes up or down, in decibels, and how far it can go either way.
+pub type Gains = [f64; BANDS.len()];
+pub const MOST: f64 = 12.0;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -34,10 +41,12 @@ pub enum Equalizer {
     Rock,
     Pop,
     Voice,
+    /// The one made by hand, band by band.
+    Custom,
 }
 
 impl Equalizer {
-    pub const ALL: [Self; 6] = [Self::Flat, Self::Natural, Self::Bass, Self::Rock, Self::Pop, Self::Voice];
+    pub const ALL: [Self; 7] = [Self::Flat, Self::Natural, Self::Bass, Self::Rock, Self::Pop, Self::Voice, Self::Custom];
 
     /// As in the settings and in `drg equalizer`.
     pub fn id(self) -> &'static str {
@@ -48,27 +57,46 @@ impl Equalizer {
             Self::Rock => "rock",
             Self::Pop => "pop",
             Self::Voice => "voice",
+            Self::Custom => "custom",
         }
     }
 
-    /// What everything goes down first, and what each band goes up or down, in decibels.
-    /// Without the first one, what goes up would distort in loud music.
-    fn curve(self) -> (f64, [f64; BANDS.len()]) {
+    /// `custom` is the one made by hand.
+    pub fn gains(self, custom: &Gains) -> Gains {
         match self {
-            Self::Flat => (0.0, [0.0; BANDS.len()]),
-            Self::Natural => (-2.5, [2.0, 1.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 2.0]),
-            Self::Bass => (-7.0, [5.0, 5.0, 4.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
-            Self::Rock => (-5.5, [4.0, 4.0, 3.0, 1.0, -1.0, -1.0, 1.0, 2.0, 3.0, 3.0]),
-            Self::Pop => (-4.5, [-1.0, 0.0, 2.0, 3.0, 3.0, 2.0, 0.0, 0.0, 1.0, 1.0]),
-            Self::Voice => (-5.5, [-6.0, -5.0, -3.0, -1.0, 1.0, 3.0, 4.0, 3.0, 1.0, -1.0]),
+            Self::Flat => [0.0; BANDS.len()],
+            Self::Natural => [2.0, 2.0, 1.5, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5, 1.0, 1.5, 2.0],
+            Self::Bass => [5.0, 5.0, 5.0, 4.5, 3.5, 2.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            Self::Rock => [4.0, 4.0, 4.0, 3.5, 2.5, 1.5, 0.0, -1.0, -1.0, -0.5, 1.0, 1.5, 2.0, 3.0, 3.0, 3.0],
+            Self::Pop => [-1.0, -0.5, 0.0, 1.0, 2.0, 3.0, 3.0, 3.0, 2.5, 1.5, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+            Self::Voice => [-6.0, -5.5, -5.0, -4.0, -2.5, -1.5, 0.0, 1.0, 2.5, 3.5, 4.0, 3.5, 2.5, 1.5, 0.5, -1.0],
+            Self::Custom => *custom,
         }
     }
 }
 
+/// What a band does to a frequency, in decibels, as PipeWire works it out (the "Audio EQ
+/// Cookbook" of Robert Bristow-Johnson).
+fn band(center: f64, gain: f64, hertz: f64) -> f64 {
+    let (a, w, z) = (10f64.powf(gain / 40.0), 2.0 * PI * center / 48000.0, 2.0 * PI * hertz / 48000.0);
+    let alpha = w.sin() / (2.0 * Q);
+    let size = |x: f64| {
+        let (b0, b1, b2) = (1.0 + x, -2.0 * w.cos(), 1.0 - x);
+        (b0 + b1 * z.cos() + b2 * (2.0 * z).cos()).hypot(b1 * z.sin() + b2 * (2.0 * z).sin())
+    };
+    20.0 * (size(alpha * a) / size(alpha / a)).log10()
+}
+
+/// What everything goes down first: as much as the highest point goes up. Without it, that
+/// would distort in loud music. Neighboring bands add up, so it is more than any of them.
+fn down(gains: &Gains) -> f64 {
+    let up = |hertz: f64| BANDS.iter().zip(gains).filter(|(_, g)| **g != 0.0).map(|(c, g)| band(f64::from(*c), *g, hertz)).sum::<f64>();
+    -(0..500).map(|n| up(20.0 * 1000f64.powf(f64::from(n) / 499.0))).fold(0.0, f64::max)
+}
+
 /// The whole program: `pipewire -c` with this file runs only the filter.
-fn config(e: Equalizer) -> String {
-    let (down, gains) = e.curve();
-    let mut nodes = format!("          {{ type = builtin name = down label = linear control = {{ Mult = {:.4} Add = 0.0 }} }}\n", factor(down));
+fn config(gains: &Gains) -> String {
+    let mut nodes = format!("          {{ type = builtin name = down label = linear control = {{ Mult = {:.4} Add = 0.0 }} }}\n", factor(down(gains)));
     let mut links = String::new();
     let mut before = "down".to_owned();
     for (n, (hertz, gain)) in BANDS.iter().zip(gains).enumerate() {
@@ -118,9 +146,8 @@ context.modules = [
 }
 
 /// The same numbers, for the filter that is already running.
-fn live(e: Equalizer) -> String {
-    let (down, gains) = e.curve();
-    let mut params = format!("\"down:Mult\" {:.4}", factor(down));
+fn live(gains: &Gains) -> String {
+    let mut params = format!("\"down:Mult\" {:.4}", factor(down(gains)));
     for (n, gain) in gains.iter().enumerate() {
         write!(params, " \"band{n}:Gain\" {gain:.1}").expect("writing to a String cannot fail");
     }
@@ -129,6 +156,18 @@ fn live(e: Equalizer) -> String {
 
 fn factor(decibels: f64) -> f64 {
     10f64.powf(decibels / 20.0)
+}
+
+/// The frequencies in a file of ours.
+fn bands_of(config: &str) -> impl Iterator<Item = &str> {
+    config.lines().filter_map(|l| l.split_once("Freq = ")?.1.split_once(" Gain").map(|(band, _)| band))
+}
+
+/// `false`: the filter is not there.
+fn set_live(params: &str) -> bool {
+    let r = Command::new("pw-cli").args(["set-param", NODE, "Props", params]).stdin(Stdio::null()).output();
+    // It says that it does not know it, but ends well all the same.
+    r.is_ok_and(|r| r.status.success() && r.stderr.is_empty())
 }
 
 /// Leaves the sound as the settings say. Nothing happens if it already was.
@@ -141,52 +180,54 @@ pub fn put(paths: &Paths, prefs: &Prefs) -> Res<()> {
         }
         return Ok(());
     }
+    let gains = e.gains(&prefs.equalizer_bands);
     let file = paths.state.join("equalizer.conf");
-    paths::write_file(&file, &config(e))?;
-    if running {
-        // Without stopping it, so that the music does not skip.
-        run_quiet("pw-cli", &["set-param", NODE, "Props", &live(e)]);
-    } else {
+    // One from an older version has other bands, and has to start again.
+    let same_bands = fs::read_to_string(&file).is_ok_and(|old| bands_of(&old).eq(bands_of(&config(&gains))));
+    paths::write_file(&file, &config(&gains))?;
+    if !running || !same_bands {
         // system/drg-equalizer.service, which goes along with PipeWire.
-        run_quiet("systemctl", &["--user", "start", UNIT]);
+        run_quiet("systemctl", &["--user", if running { "restart" } else { "start" }, UNIT]);
+        return Ok(());
+    }
+    // Without stopping it, so that the music does not skip. Just started, it takes a moment
+    // to be there.
+    for _ in 0..10 {
+        if set_live(&live(&gains)) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
     }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use std::f64::consts::PI;
-
-    use super::{BANDS, Equalizer, Q, config, live};
-
-    /// What a peaking band does to a frequency, in decibels, as PipeWire works it out (the
-    /// "Audio EQ Cookbook" of Robert Bristow-Johnson).
-    fn band(center: f64, gain: f64, hertz: f64) -> f64 {
-        let (a, w) = (10f64.powf(gain / 40.0), 2.0 * PI * center / 48000.0);
-        let (alpha, z) = (w.sin() / (2.0 * Q), 2.0 * PI * hertz / 48000.0);
-        let size = |x: f64| {
-            let (b0, b1, b2) = (1.0 + x, -2.0 * w.cos(), 1.0 - x);
-            (b0 + b1 * z.cos() + b2 * (2.0 * z).cos()).hypot(b1 * z.sin() + b2 * (2.0 * z).sin())
-        };
-        20.0 * (size(alpha * a) / size(alpha / a)).log10()
-    }
+    use super::{BANDS, Equalizer, MOST, bands_of, config, down, live};
 
     #[test]
-    fn nothing_goes_over_the_top() {
+    fn everything_goes_down_by_what_goes_up() {
+        let none = [0.0; BANDS.len()];
+        assert_eq!((down(&none), down(&[-6.0; BANDS.len()])), (0.0, 0.0));
+        let mut one = none;
+        one[9] = MOST;
+        assert!((down(&one) + MOST).abs() < 0.1, "{}", down(&one));
+        // Two together go up more than each.
+        one[10] = MOST;
+        assert!(down(&one) < -MOST - 1.0, "{}", down(&one));
         for e in Equalizer::ALL {
-            let (down, gains) = e.curve();
-            let highest = (0..1000).map(|n| 20.0 * 1000f64.powf(f64::from(n) / 1000.0)).map(|hertz| BANDS.iter().zip(gains).map(|(c, g)| band(f64::from(*c), g, hertz)).sum::<f64>()).fold(0.0, f64::max);
-            assert!(highest + down <= 0.0, "{}: up to {highest:.1} dB, and it only goes down {down}", e.id());
-            assert!(highest + down > -1.0, "{} is quieter than it needs", e.id());
+            assert!(down(&e.gains(&none)) > -8.0, "{} leaves the sound too low", e.id());
         }
     }
 
     #[test]
     fn what_pipewire_is_told() {
-        let (file, now) = (config(Equalizer::Bass), live(Equalizer::Bass));
+        let bass = Equalizer::Bass.gains(&[0.0; BANDS.len()]);
+        let (file, now) = (config(&bass), live(&bass));
         assert_eq!(file.matches('{').count(), file.matches('}').count());
-        assert_eq!(file.matches("bq_peaking").count(), BANDS.len());
-        assert!(file.contains("name = band1 label = bq_peaking control = { Freq = 63.0 Q = 1.41 Gain = 5.0 }") && file.contains("{ output = \"down:Out\" input = \"band0:In\" }"));
-        assert!(now.starts_with("{ params = [ \"down:Mult\" 0.4467 \"band0:Gain\" 5.0 ") && now.contains("\"band9:Gain\" 0.0"));
+        assert_eq!(bands_of(&file).count(), BANDS.len());
+        assert!(file.contains("name = band1 label = bq_peaking control = { Freq = 40.0 Q = 2.7 Gain = 5.0 }") && file.contains("{ output = \"down:Out\" input = \"band0:In\" }"));
+        assert!(now.starts_with("{ params = [ \"down:Mult\" 0.4") && now.contains(" \"band0:Gain\" 5.0 ") && now.contains("\"band15:Gain\" 0.0"));
+        assert!(bands_of(&file).eq(bands_of(&config(&[1.0; BANDS.len()]))));
     }
 }

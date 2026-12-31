@@ -35,8 +35,8 @@ Look
   drg night-light sun             the same, following the sun of your city
   drg night-light <2500-6000>     how warm, in kelvin
   drg equalizer                   the one in use, and the ones there are
-  drg equalizer flat|natural|bass|rock|pop|voice
-                                  flat is the sound as it comes
+  drg equalizer flat|natural|bass|rock|pop|voice|custom
+                                  flat is the sound as it comes; custom, the one made in the sound panel
   drg language <en|es>
   drg keyboard <us|es|fr|...>
   drg mac-keys on|off             swaps the º and < keys of a Mac

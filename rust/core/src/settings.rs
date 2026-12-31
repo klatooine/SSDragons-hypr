@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fs, io::ErrorKind};
 use serde::Deserialize;
 use toml_edit::{DocumentMut, Item, Table, value};
 
-use crate::{Failure, Res, at, equalizer::Equalizer, paths::{self, Paths}, theme::Theme};
+use crate::{Failure, Res, at, equalizer::{self, Equalizer, Gains}, paths::{self, Paths}, theme::Theme};
 
 /// What happens with the theme, or with its wallpaper, when the computer boots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -127,6 +127,8 @@ pub struct Prefs {
     pub night_warmth: u16,
     /// How the sound comes out.
     pub equalizer: Equalizer,
+    /// What each band goes up or down in the one made by hand, in decibels.
+    pub equalizer_bands: Gains,
     /// Swaps the key next to the 1 and the one next to the left Shift on the Apple keyboard.
     pub swap_mac_keys: bool,
     /// The page follows the finger on the wheel. The touchpad always does.
@@ -168,6 +170,7 @@ impl Default for Prefs {
             night_by_sun: false,
             night_warmth: 4200,
             equalizer: Equalizer::Flat,
+            equalizer_bands: [0.0; equalizer::BANDS.len()],
             swap_mac_keys: false,
             invert_mouse_scroll: true,
             gestures: BTreeMap::new(),
@@ -208,6 +211,9 @@ impl Prefs {
         }
         if !(2500..=6000).contains(&a.night_warmth) {
             return Err("night_warmth has to be between 2500 and 6000.".into());
+        }
+        if !a.equalizer_bands.iter().all(|g| (-equalizer::MOST..=equalizer::MOST).contains(g)) {
+            return Err("equalizer_bands: each one goes from -12 to 12 decibels.".into());
         }
         if a.place.as_ref().is_some_and(|p| !(-90.0..=90.0).contains(&p.latitude) || !(-180.0..=180.0).contains(&p.longitude)) {
             return Err("place has a latitude or a longitude that does not exist.".into());
@@ -306,6 +312,15 @@ pub fn set_screen(paths: &Paths, name: &str, screen: Option<&Screen>) -> Res<Pre
             }
             all.insert(name, value(t));
         }
+        Ok(())
+    })
+}
+
+/// The one chosen, and the one made by hand.
+pub fn set_equalizer(paths: &Paths, which: Equalizer, bands: &Gains) -> Res<Prefs> {
+    edit(paths, |doc| {
+        doc["equalizer"] = value(which.id());
+        doc["equalizer_bands"] = value(bands.iter().copied().collect::<toml_edit::Value>());
         Ok(())
     })
 }

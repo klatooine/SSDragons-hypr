@@ -8,7 +8,7 @@ use iced::{
 };
 use drg_core::{
     calc,
-    equalizer::Equalizer,
+    equalizer::{BANDS, Equalizer, MOST},
     i18n::{self, t, tf, tr},
     system::Watts,
 };
@@ -41,7 +41,7 @@ pub fn view(i: &Shell, panel: Panel) -> Piece<'_> {
         Panel::Calendar => (crate::calendar::view(i), Horizontal::Center, 8.0, 400.0),
         Panel::System => (crate::gauges::system(i), Horizontal::Left, 8.0, 620.0),
         Panel::Weather => (crate::weather::view(i), Horizontal::Center, 8.0, 500.0),
-        Panel::Sound => (sound(i), Horizontal::Right, 8.0, 460.0),
+        Panel::Sound => (sound(i), Horizontal::Right, 8.0, if i.advanced { 640.0 } else { 460.0 }),
         Panel::Settings => (crate::settings::view(i), Horizontal::Right, 8.0, 900.0),
         Panel::Power => (power(i), Horizontal::Center, 330.0, 800.0),
         Panel::Notices => (notices(i), Horizontal::Right, 8.0, 440.0),
@@ -196,14 +196,37 @@ fn equalizer(i: &Shell) -> Piece<'_> {
         Equalizer::Rock => t("Rock"),
         Equalizer::Pop => t("Pop"),
         Equalizer::Voice => t("Voice"),
+        Equalizer::Custom => t("Custom"),
     };
     let (e, c) = (&i.e, &i.e.theme.colors);
+    let now = e.settings.equalizer;
     let button = |which: &Equalizer| {
-        let on = *which == e.settings.equalizer;
+        let on = *which == now;
         e.button(container(e.label(name(*which), 16.0, if on { c.ink } else { c.text }, true)).center_x(Length::Fill).center_y(42), on, Message::Equalizer(*which))
     };
-    let rows = Equalizer::ALL.chunks(3).map(|three| row(three.iter().map(button)).spacing(8).into());
-    column![e.label(t("Equalizer"), 16.0, c.text, false), column(rows).spacing(8)].spacing(8).into()
+    // With the bands hidden, the one made by hand shows as the button that opens them.
+    let mine = now == Equalizer::Custom && !i.advanced;
+    let more = format!("{} {}", if i.advanced { "\u{2212}" } else { "+" }, t("Advanced"));
+    let more = e.button(container(e.label(more, 15.0, if mine { c.ink } else { c.text }, true)).padding([0, 14]).center_y(34), mine, Message::Advanced);
+    let head = row![e.label(t("Equalizer"), 16.0, c.text, false), gap(), more].align_y(Center);
+    if i.advanced {
+        return column![head, row(Equalizer::ALL.iter().map(button)).spacing(8), bands(i)].spacing(10).into();
+    }
+    let rows = Equalizer::ALL[..6].chunks(3).map(|three| row(three.iter().map(button)).spacing(8).into());
+    column![head, column(rows).spacing(8)].spacing(8).into()
+}
+
+/// What each band goes up or down, and its frequency below.
+fn bands(i: &Shell) -> Piece<'_> {
+    let (e, c, s) = (&i.e, &i.e.theme.colors, &i.e.settings);
+    let local = |n: String| if i18n::decimal_comma() { n.replace('.', ",") } else { n };
+    let all = BANDS.iter().zip(s.equalizer.gains(&s.equalizer_bands)).enumerate().map(|(n, (hertz, gain))| {
+        let figure = if gain == 0.0 { "0".to_owned() } else { local(format!("{gain:+}")) };
+        let hertz = if *hertz < 1000 { hertz.to_string() } else { local(format!("{}k", f32::from(*hertz) / 1000.0)) };
+        let fader = e.fader(gain as f32, MOST as f32, move |gain| Message::Band(n, f64::from(gain)));
+        column![e.label(figure, 12.0, if gain == 0.0 { c.muted } else { c.text }, false), fader, e.label(hertz, 12.0, c.muted, false)].spacing(4).align_x(Center).width(Length::Fill).into()
+    });
+    row(all).into()
 }
 
 fn sound(i: &Shell) -> Piece<'_> {

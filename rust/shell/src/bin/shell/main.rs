@@ -54,7 +54,7 @@ use drg_core::{
     agenda::Agenda,
     battery::Battery,
     details::Details,
-    equalizer::{self, Equalizer},
+    equalizer::{self, Equalizer, Gains},
     system, calc, camera::{self, Camera}, capture::{self, Recording}, game, night,
     i18n::{self, t, tf},
     apply::{self, run_quiet},
@@ -183,6 +183,10 @@ enum Message {
     Volume(&'static str, f32),
     Mute(&'static str),
     Equalizer(Equalizer),
+    /// Which one, and its decibels.
+    Band(usize, f64),
+    /// Shows the bands of the equalizer, or hides them.
+    Advanced,
     Game,
     /// Both from the slider, from 0 to 1.
     Opacity(f32),
@@ -286,6 +290,8 @@ struct Shell {
     /// How each window looked the last time, by its number.
     window_pictures: HashMap<String, Handle>,
     touchpad: bool,
+    /// The bands of the equalizer are in view.
+    advanced: bool,
     set: settings::State,
     weather: Option<Weather>,
     updates: Updates,
@@ -371,6 +377,7 @@ fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell
             wallpaper: None,
             window_pictures: HashMap::new(),
             touchpad: false,
+            advanced: false,
             set: settings::State::default(),
             weather: None,
             updates: Updates::default(),
@@ -682,6 +689,18 @@ fn found(i: &Shell) -> Vec<&App> {
     let mut v = apps::find(&i.apps, &i.q, |n| i.uses.get(n).copied().unwrap_or(0));
     v.truncate(6);
     v
+}
+
+/// Keeps it and lets it be heard. Only the sound changes: Hyprland and the rest need not
+/// hear about it, and the bar does not wait.
+fn put_equalizer(i: &Shell) {
+    static PUT: Latest<(Paths, Equalizer, Gains)> = Latest::new();
+    let s = &i.e.settings;
+    PUT.run((i.paths.clone(), s.equalizer, s.equalizer_bands), |(paths, which, bands)| {
+        if let Err(e) = prefs::set_equalizer(&paths, which, &bands).and_then(|prefs| equalizer::put(&paths, &prefs)) {
+            eprintln!("{e}");
+        }
+    });
 }
 
 fn save(i: &mut Shell, a: Setting) -> Res<()> {
@@ -1076,17 +1095,21 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
             thread::spawn(move || run_quiet("wpctl", &["set-mute", which, "toggle"]));
         }
         Message::Equalizer(e) => {
-            static PUT: Latest<Paths> = Latest::new();
-            // Only the sound changes: Hyprland and the rest need not hear about it.
-            if let Err(e) = prefs::update(&i.paths, &["equalizer"], e.id()).and_then(|_| reload(i)) {
-                eprintln!("{e}");
-            }
-            PUT.run(i.paths.clone(), |paths| {
-                if let Err(e) = Prefs::load(&paths).and_then(|prefs| equalizer::put(&paths, &prefs)) {
-                    eprintln!("{e}");
-                }
-            });
+            i.e.settings.equalizer = e;
+            put_equalizer(i);
         }
+        Message::Band(n, gain) => {
+            let s = &mut i.e.settings;
+            if s.equalizer.gains(&s.equalizer_bands)[n] == gain {
+                return Task::none();
+            }
+            // Touching any other one makes it yours, from where it was.
+            s.equalizer_bands = s.equalizer.gains(&s.equalizer_bands);
+            s.equalizer_bands[n] = gain;
+            s.equalizer = Equalizer::Custom;
+            put_equalizer(i);
+        }
+        Message::Advanced => i.advanced = !i.advanced,
         Message::Game => {
             let (paths, on) = (i.paths.clone(), !i.game);
             i.game = on;

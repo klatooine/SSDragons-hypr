@@ -258,11 +258,13 @@ an area or the window. `Super + Shift + T` copies the text of an area, in Spanis
 on this computer. `Super + Shift + R` records an area, or a whole screen with a click, with the
 sound of the computer and never the microphone; the same keys, or the red mark in the bar, stop it.
 
-**Sound.** `Super + V`: where it comes out and where it goes in, their volumes and an **equalizer**: flat, natural,
-bass, rock, pop or voice. It acts on whichever output is in use and goes from one to another without cutting the music;
-`drg equalizer rock` does it too. Flat, which is how it comes, is the sound with nothing in between. The
-others lower everything a little first, so that what they raise does not distort, and leave it in stereo.
-Screen recordings keep the sound from before the equalizer.
+**Sound.** `Super + V`: where it comes out and where it goes in, their volumes and an **equalizer**: flat,
+natural, bass, rock, pop or voice. **+ Advanced** unfolds its 16 bands: moving one, with the mouse or its
+wheel, makes a curve of your own, "Custom", from the one that was on. It acts on whichever output is in use
+and goes from one to another without cutting the music; `drg equalizer rock` does it too. Flat, which is how
+it comes, is the sound with nothing in between. The others lower everything a little first, so that what
+they raise does not distort, and leave it in stereo. Screen recordings keep the sound from before the
+equalizer.
 
 **Night light.** Off, always on, or from dusk to dawn with the sun of the city of the weather
 (without a city, from 20:00 to 7:00). By hand, `Super + N` lasts until the sun changes it.

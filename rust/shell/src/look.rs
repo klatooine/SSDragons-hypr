@@ -114,6 +114,11 @@ impl Look {
         Canvas::new(Meter { look: self.clone(), fraction: fraction.clamp(0.0, 1.0), second: false, on_move: Some(on_move) }).width(Length::Fill).height(30).into()
     }
 
+    /// An upright slider with the zero in the middle, up to `most` either way in steps of a half.
+    pub fn fader<'a, M: 'a>(&self, value: f32, most: f32, on_move: impl Fn(f32) -> M + 'a) -> Element<'a, M> {
+        Canvas::new(Fader { look: self.clone(), value, most, on_move }).width(Length::Fill).height(140).into()
+    }
+
     /// How something went over time. Its room is that of `slots` figures, so a graph
     /// that has just started grows from the right. Without `max` it fits the highest.
     pub fn graph<'a, M: 'a>(&self, lines: Vec<Line>, max: Option<f32>, slots: usize, name: fn(f32) -> String, height: f32) -> Element<'a, M> {
@@ -404,6 +409,56 @@ impl<M> canvas::Program<M> for Slanted {
 }
 
 /// Progress bar and slider: the same drawing, and the second one can be dragged.
+struct Fader<F> {
+    look: Look,
+    value: f32,
+    most: f32,
+    on_move: F,
+}
+
+/// Of the knob of a fader.
+const KNOB: Size = Size::new(22.0, 12.0);
+
+impl<M, F: Fn(f32) -> M> canvas::Program<M> for Fader<F> {
+    type State = bool;
+
+    fn update(&self, held: &mut bool, event: &Event, r: Rectangle, cursor: mouse::Cursor) -> Option<Action<M>> {
+        let Event::Mouse(event) = event else { return None };
+        let to = |v: f32| Some(Action::publish((self.on_move)(((v * 2.0).round() / 2.0).clamp(-self.most, self.most))).and_capture());
+        match event {
+            mouse::Event::ButtonPressed(mouse::Button::Left) if cursor.is_over(r) => *held = true,
+            mouse::Event::CursorMoved { .. } if *held => {}
+            mouse::Event::ButtonReleased(_) if *held => {
+                *held = false;
+                return Some(Action::capture());
+            }
+            mouse::Event::WheelScrolled { delta } if cursor.is_over(r) => {
+                let y = match delta {
+                    mouse::ScrollDelta::Lines { y, .. } => *y,
+                    mouse::ScrollDelta::Pixels { y, .. } => y / 40.0,
+                };
+                return to(self.value + y * 0.5);
+            }
+            _ => return None,
+        }
+        let y = cursor.position()?.y - r.y - KNOB.height / 2.0;
+        to(self.most * (1.0 - 2.0 * y / (r.height - KNOB.height)))
+    }
+
+    fn draw(&self, _: &bool, renderer: &Renderer, _: &IcedTheme, r: Rectangle, _: mouse::Cursor) -> Vec<Geometry> {
+        let (e, c) = (&self.look, &self.look.theme.colors);
+        let mut f = Frame::new(renderer, r.size());
+        let (middle, center) = (r.height / 2.0, r.width / 2.0);
+        let y = middle - self.value / self.most * (r.height - KNOB.height) / 2.0;
+        f.fill(&e.path(Rectangle { x: center - 3.0, y: 0.0, width: 6.0, height: r.height }, Shape(3.0, 0.0)), color(c.line));
+        // The zero goes from one to the next, as a line across them all.
+        f.fill_rectangle(Point::new(0.0, middle - 0.5), Size::new(r.width, 1.0), color(c.line));
+        f.fill_rectangle(Point::new(center - 3.0, y.min(middle)), Size::new(6.0, (y - middle).abs()), color(c.accent));
+        f.fill(&e.path(Rectangle { x: center - KNOB.width / 2.0, y: y - KNOB.height / 2.0, width: KNOB.width, height: KNOB.height }, Shape(6.0, 3.0)), color(c.accent));
+        vec![f.into_geometry()]
+    }
+}
+
 struct Meter<F> {
     look: Look,
     fraction: f32,
