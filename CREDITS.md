@@ -8,7 +8,7 @@ keeps its own terms.
 | Theme | From | By | License |
 |---|---|---|---|
 | Matrix: colors and wallpapers | [omarchy-matrix-theme](https://github.com/bjarneo/omarchy-matrix-theme) | bjarneo | none published: the MIT license of this repo does not cover them |
-| Blade Rainner: colors and wallpapers, two of them with the letters of a sign erased | [omarchy-blade-rainner-theme](https://github.com/yumhum/omarchy-blade-rainner-theme) | Jan Wunsch | [MIT](themes/blade-rainner/LICENSE) |
+| Blade Rainner: colors and wallpapers | [omarchy-blade-rainner-theme](https://github.com/yumhum/omarchy-blade-rainner-theme) | Jan Wunsch | [MIT](themes/blade-rainner/LICENSE) |
 
 The animated scenes of both are ours.
 

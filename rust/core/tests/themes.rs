@@ -110,6 +110,29 @@ fn new_wallpapers_reach_an_old_folder() {
 }
 
 #[test]
+fn retired_wallpapers_go_only_if_they_are_ours() {
+    let d = tempfile::tempdir().unwrap();
+    let r = paths(d.path());
+    let find = || theme::all(&r).unwrap().0.into_iter().find(|t| t.id == "blade-rainner").unwrap();
+    assert_eq!(wallpapers::hand_out(&find()).unwrap(), 6);
+    let own = r.wallpapers.join("blade-rainner");
+    // Another picture with the name of a retired one.
+    fs::write(own.join("6-wet-alley.webp"), JPG).unwrap();
+    assert_eq!(wallpapers::hand_out(&find()).unwrap(), 0);
+    assert_eq!(fs::read(own.join("6-wet-alley.webp")).unwrap(), JPG);
+    // The real ones are only in the history of the repo: `DRG_RETIRED` is a folder with them.
+    let Some(old) = std::env::var_os("DRG_RETIRED").map(std::path::PathBuf::from) else { return };
+    let a = settings::update(&r, &["wallpapers", "blade-rainner"], "6-wet-alley.webp").unwrap();
+    for file in ["4-weary-runner.webp", "6-wet-alley.webp"] {
+        fs::copy(old.join(file), own.join(file)).unwrap();
+    }
+    assert_eq!(wallpapers::of(&find()).len(), 8);
+    assert_eq!(wallpapers::hand_out(&find()).unwrap(), 0);
+    assert_eq!(wallpapers::of(&find()).len(), 6);
+    assert_eq!(wallpapers::current(&find(), &a).unwrap().file, "1-midnight-market.webp");
+}
+
+#[test]
 fn settings_keep_comments() {
     let d = tempfile::tempdir().unwrap();
     let r = paths(d.path());

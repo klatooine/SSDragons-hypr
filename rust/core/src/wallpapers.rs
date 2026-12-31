@@ -54,8 +54,35 @@ const GIVEN: &str = ".given";
 const FIRST: [&str; 9] =
     ["cabin.jpg", "tokyo-1.jpg", "tokyo-2.jpg", "matrix-1.jpg", "ember-1.jpg", "arctic-1.jpg", "hills.jpg", "de_dust-1.jpg", "supersonic-1.jpg"];
 
+/// Pictures that drg gave and no longer wants: theme, name, size and `fnv` of what it gave.
+const RETIRED: [(&str, &str, u64, u64); 2] = [
+    ("blade-rainner", "4-weary-runner.webp", 161574, 0x3c627482880552e1),
+    ("blade-rainner", "6-wet-alley.webp", 302482, 0x9bde9ebb4ccf5451),
+];
+
+/// FNV-1a: enough to know our own picture from another, not to trust a file.
+fn fnv(data: &[u8]) -> u64 {
+    data.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
+}
+
+/// Takes the retired pictures out of the person's folder, only if they are the very
+/// ones that drg put there: another with the same name, or one changed, stays.
+fn retire(theme: &Theme) -> Res<()> {
+    for (_, file, size, sum) in RETIRED.iter().filter(|r| r.0 == theme.id) {
+        let path = theme.own.join(file);
+        // A link is the person's own doing.
+        if !fs::symlink_metadata(&path).is_ok_and(|m| m.is_file() && m.len() == *size) {
+            continue;
+        }
+        if fnv(&at(&path, fs::read(&path))?) == *sum {
+            at(&path, fs::remove_file(&path))?;
+        }
+    }
+    Ok(())
+}
+
 /// Puts the pictures of the repo in the person's folders, each one only once: the new
-/// ones arrive with an update, and what someone deletes stays deleted.
+/// ones arrive with an update, and what someone deletes stays deleted. The retired ones go.
 pub fn hand_out(theme: &Theme) -> Res<usize> {
     let record = theme.own.join(GIVEN);
     let mut given: Vec<String> = match fs::read_to_string(&record) {
@@ -65,6 +92,7 @@ pub fn hand_out(theme: &Theme) -> Res<usize> {
         Err(_) => Vec::new(),
     };
     at(&theme.own, fs::create_dir_all(&theme.own))?;
+    retire(theme)?;
     let mut copied = 0;
     for w in list(theme.dirs.iter().map(|d| d.join("wallpapers"))) {
         if given.contains(&w.file) {

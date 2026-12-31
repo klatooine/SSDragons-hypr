@@ -15,7 +15,7 @@ window shapes, wallpaper, animations, terminal, files and icons.
 | ![Supersonic Dragons](art/screenshots/supersonic.jpg) | ![de_dust](art/screenshots/de_dust.jpg) |
 | **Supersonic Dragons.** Sound: where it comes out, the equalizer and where it goes in | **de_dust.** The launcher again. As a screensaver, somebody leaves a bomb in the crate |
 | ![Blade Rainner](art/screenshots/blade-rainner.jpg) | ![Arctic](art/screenshots/arctic.jpg) |
-| **Blade Rainner**, after [Jan Wunsch's](https://github.com/yumhum/omarchy-blade-rainner-theme). Settings, with its eight wallpapers. As a screensaver, the rain falls on the street | **Arctic.** Settings |
+| **Blade Rainner**, after [Jan Wunsch's](https://github.com/yumhum/omarchy-blade-rainner-theme). Settings, with its six wallpapers. As a screensaver, the rain falls on the street | **Arctic.** Settings |
 | ![Lock screen](art/screenshots/lock.jpg) | ![All the workspaces](art/screenshots/workspaces.jpg) |
 | **Lock screen**, in Neon Tokyo | **All the workspaces**, in Space |
 
@@ -121,7 +121,8 @@ while a game runs, put `drg play %command%` in its Steam launch options.
 
 **Wallpapers.** They are the pictures in `~/Documents/wallpapers/<theme>`. Put one there and it
 shows up in the settings. `drg wallpaper add picture.jpg` does it too. The new ones that come with an
-update are put there once: the ones you delete do not come back.
+update are put there once: the ones you delete do not come back. If a theme drops one, the update
+takes away the copy it gave you, never a picture of yours.
 
 **Updates.** Once a day `system/updates.sh` looks for updates and the bar tells about them. The
 security ones that Arch marks as high or critical are installed on their own, with everything
