@@ -1,0 +1,25 @@
+# The driver of the webcam of the Macs from 2013 to 2017, which Linux does not bring. dkms builds
+# it again for each new kernel. The AUR has it too, but its version is from before the driver learned
+# not to let the computer sleep while the camera is open, which could hang it.
+# To move to a newer one: another _commit, the count and the hash in pkgver, and its sum.
+pkgname=drg-facetimehd-dkms
+_commit=4159eef064e4170cbd94fd6c633cbd04bf589c4d
+pkgver=0.7.2.r61.g4159eef
+pkgrel=1
+pkgdesc="Driver for the FaceTime HD webcam of Macs (Broadcom 1570)"
+arch=(any)
+url="https://github.com/patjak/facetimehd"
+license=(GPL-2.0-only)
+depends=(dkms facetimehd-firmware)
+provides=(facetimehd-dkms)
+conflicts=(facetimehd-dkms bcwc-pcie-dkms)
+source=("facetimehd-$_commit.tar.gz::$url/archive/$_commit.tar.gz")
+sha256sums=(808602461767d0cffdaf16445125ce4d3d7871e127e8c45ea0aa4bba034e541a)
+
+package() {
+  cd "facetimehd-$_commit"
+  local to="$pkgdir/usr/src/facetimehd-$pkgver" file
+  for file in dkms.conf Makefile *.[ch]; do install -Dm644 "$file" "$to/$file"; done
+  # dkms wants the version of the folder, and no longer knows the other two.
+  sed -i -E -e "s/^PACKAGE_VERSION=.*/PACKAGE_VERSION=$pkgver/" -e '/^(CLEAN|MODULES_CONF)/d' "$to/dkms.conf"
+}

@@ -482,6 +482,8 @@
 "This computer does not have the BCM43602 Wi-Fi card: nothing to fix." = "Este equipo no tiene la tarjeta Wi-Fi BCM43602: nada que arreglar."
 "This computer does not keep copies of the system." = "Este equipo no guarda copias del sistema."
 "This computer has no battery." = "Este equipo no tiene batería."
+"This Mac has a webcam, but its driver is missing. \"Update everything\", in Updates, installs it; it may need a restart." = "Este Mac tiene cámara, pero le falta el controlador. \"Actualizar todo\", en Actualizaciones, lo instala; puede que haya que reiniciar."
+"The webcam of this Mac will work after restarting." = "La cámara de este Mac funcionará después de reiniciar."
 "This computer has no webcam." = "Este equipo no tiene cámara."
 "This help" = "Esta ayuda"
 "This system does not use mkinitcpio, so the boot screen stays as it was." = "Este sistema no usa mkinitcpio, así que la pantalla de arranque se queda como estaba."

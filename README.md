@@ -201,6 +201,11 @@ or with `drg camera on`, and each start of the computer begins with it off. Off,
 it, and one that was using it loses it. While it is in use, the bar shows in red which application has it.
 A call with the camera off says that there is none: switch it on and choose it again.
 
+The webcam of the Macs from 2013 to 2017 needs a driver that Linux does not bring. On those, and only on
+those, the installer adds [facetimehd](https://github.com/patjak/facetimehd) (`system/facetimehd`) and
+Apple's firmware, from the AUR. There, switching off does not cut an application that already has the
+camera, and the Mac does not go to sleep until that one closes it: the red name in the bar says which.
+
 WhatsApp and Telegram ask before using the camera, the microphone or the screen; Settings, Privacy, takes
 back what was allowed for good. Hyprland asks when a program captures the screen on its own
 (`hypr/permissions.lua`), except for the captures of the desktop. That starts with the next session.

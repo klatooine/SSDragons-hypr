@@ -110,6 +110,19 @@ ln -s ../.. "$usb/1-3:1.0/video4linux/video0/device"; ln -s "$usb/1-3:1.0/video4
 printf '#!/bin/sh\necho "udevadm $*" >>"$CALLS"\n' >"$work/bin/udevadm"; chmod +x "$work/bin/udevadm"
 camera() { DRG_CAMERA_RUN="$work/camera" DRG_SYS="$work/usb" DRG_PROC="$work/proc" "$repo/system/camera.sh" "$1"; }
 replugged() { touch -d 2020-01-01 "$usb/authorized" "$usb/../1-4/authorized"; camera off; [[ "$(cat "$usb/authorized")" == 1 && "$usb/authorized" -nt "$usb/../1-4/authorized" ]]; }
+device imac/bus/pci/devices 0000:02:00.0 vendor 0x14e4 device 0x1570
+mkdir -p "$work/modules/a" "$work/modules/b"; echo linux-cachyos >"$work/modules/a/pkgbase"; echo linux-own >"$work/modules/b/pkgbase"
+driver() { # SYS
+  : >"$CALLS"
+  (
+    pacman() { case "$1 $2" in "-Si linux-own-headers") return 1 ;; -Q*) return 1 ;; esac; }
+    env() { echo "env $*" >>"$CALLS"; }
+    SYS="$work/$1" MODULES="$work/modules" LOG=/dev/null webcam_driver
+  ) >/dev/null 2>&1
+}
+driver mac; check "a webcam that Linux knows gets no driver" no test -s "$CALLS"
+driver imac; check "the one of the Macs of 2015 does, with the headers of each kernel that has them" grep -qx "sudo pacman -S --needed --noconfirm base-devel dkms linux-cachyos-headers" "$CALLS"
+check "and its firmware first" test "$(grep -nE 'facetimehd-firmware|makepkg|modprobe' "$CALLS" | grep -oE 'firmware|makepkg|modprobe' | tr '\n' ' ')" = "firmware makepkg modprobe "
 camera on; check "on, udev finds the mark" test -e "$work/camera/on"
 check "a webcam that nobody uses is not touched" no replugged
 check "off, there is no mark" no test -e "$work/camera/on"

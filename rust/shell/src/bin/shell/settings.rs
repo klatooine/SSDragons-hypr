@@ -8,6 +8,7 @@ use std::{
 };
 
 use drg_core::{
+    camera,
     i18n::{self, t, tf, tr},
     settings::{Animations, Entrance, GESTURE_JOBS, LOCK_AFTER, OnBoot, Place, SCREENSAVER, Screen, Travel},
     system, wallpapers, weather,
@@ -108,6 +109,8 @@ pub struct Loaded {
     zones: Vec<String>,
     zone: Option<String>,
     mac: bool,
+    /// There is a webcam, but not its driver.
+    camera_waits: bool,
 }
 
 /// How a monitor is going to be, before it is.
@@ -285,6 +288,7 @@ pub fn load() -> Task<Message> {
             zones: choices::zones(),
             zone: choices::zone(),
             mac: system::is_mac(),
+            camera_waits: camera::waits_for_driver(),
         })
     };
     Task::perform(job(look), |l| l.map_or(Message::Nothing, |l| send(Event::Loaded(l))))
@@ -953,6 +957,7 @@ fn privacy(i: &Shell) -> Piece<'_> {
     let c = &i.e.theme.colors;
     let mut all = column![title(i, t("Privacy"))].spacing(16);
     all = match &i.camera {
+        None if i.set.now.camera_waits => all.push(note(i, t("This Mac has a webcam, but its driver is missing. \"Update everything\", in Updates, installs it; it may need a restart."), true)),
         None => all.push(note(i, t("This computer has no webcam."), false)),
         Some(cam) => {
             let users = (!cam.users.is_empty()).then(|| line(i, t("In use by"), i.e.label(cam.users.join(", "), 16.0, c.alert, true)));

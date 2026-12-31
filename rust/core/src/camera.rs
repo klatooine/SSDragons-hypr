@@ -45,6 +45,17 @@ fn look_at(root: &Path, streams: impl Fn() -> Option<Vec<u8>>) -> Option<Camera>
     Some(Camera { on, users })
 }
 
+/// The webcam of the Macs from 2013 to 2017 does not show up until its driver is there.
+pub fn waits_for_driver() -> bool {
+    waits_at(Path::new("/"))
+}
+
+fn waits_at(root: &Path) -> bool {
+    let is = |dir: &Path, file: &str, value: &str| fs::read_to_string(dir.join(file)).is_ok_and(|t| t.trim() == value);
+    let there = fs::read_dir(root.join("sys/bus/pci/devices")).into_iter().flatten().flatten().any(|d| is(&d.path(), "vendor", "0x14e4") && is(&d.path(), "device", "0x1570"));
+    there && look_at(root, || None).is_none()
+}
+
 fn is_camera(node: &str) -> bool {
     node.strip_prefix("video").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
@@ -120,7 +131,7 @@ pub fn switch(on: bool) -> Res<()> {
 mod tests {
     use std::{fs, os::unix::fs::symlink, path::Path};
 
-    use super::{Camera, look_at, through_pipewire};
+    use super::{Camera, look_at, through_pipewire, waits_at};
 
     fn process(root: &Path, pid: u32, parent: u32, exe: &str, cmdline: &str, open: &str) {
         let dir = root.join(format!("proc/{pid}"));
@@ -159,6 +170,20 @@ mod tests {
 
         process(r, 50, 1, "/usr/bin/pipewire", "pipewire", "/dev/video0");
         assert!(look().unwrap().users.contains(&"PipeWire".to_owned()), "somebody, though it does not say who");
+    }
+
+    #[test]
+    fn a_mac_without_its_driver() {
+        let d = tempfile::tempdir().unwrap();
+        let card = d.path().join("sys/bus/pci/devices/0000:02:00.0");
+        fs::create_dir_all(&card).unwrap();
+        fs::write(card.join("vendor"), "0x14e4\n").unwrap();
+        fs::write(card.join("device"), "0x43ba\n").unwrap();
+        assert!(!waits_at(d.path()), "that is its Wi-Fi");
+        fs::write(card.join("device"), "0x1570\n").unwrap();
+        assert!(waits_at(d.path()));
+        fs::create_dir_all(d.path().join("sys/class/video4linux/video0")).unwrap();
+        assert!(!waits_at(d.path()));
     }
 
     #[test]

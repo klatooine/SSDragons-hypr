@@ -200,6 +200,15 @@ has_bcm43602() {
   return 1
 }
 
+# The webcam of the Macs from 2013 to 2017. Linux does not bring its driver.
+has_facetimehd() {
+  local d
+  for d in "$SYS"/bus/pci/devices/*; do
+    [[ "$(cat "$d/vendor" 2>/dev/null)" == 0x14e4 && "$(cat "$d/device" 2>/dev/null)" == 0x1570 ]] && return 0
+  done
+  return 1
+}
+
 is_mac() { [[ "$(cat "$SYS/class/dmi/id/sys_vendor" 2>/dev/null)" == Apple* ]]; }
 
 # has_graphics VENDOR
@@ -593,9 +602,29 @@ webcam() {
   root udevadm control --reload
   # From now on, and not from the next start. One that is switched on stays on.
   try "$(t "Webcam")" root udevadm trigger --action=change --subsystem-match=video4linux --subsystem-match=media
-  if ((!before)) && compgen -G "$SYS/class/video4linux/video*" >/dev/null; then
+  if ((!before)) && { has_facetimehd || compgen -G "$SYS/class/video4linux/video*" >/dev/null; }; then
     note "$(t "The webcam is off until you switch it on, with the camera in the bar or in Settings, Privacy.")"
   fi
+}
+
+# facetimehd: builds itself again for each new kernel, so it needs the headers of all of them.
+webcam_driver() {
+  has_facetimehd || return 0
+  local headers=() base version dir="${XDG_CACHE_HOME:-$HOME/.cache}/drg/facetimehd"
+  while read -r base; do
+    if pacman -Si "$base-headers" >/dev/null 2>&1; then headers+=("$base-headers"); fi
+  done < <(cat "${MODULES:-/usr/lib/modules}"/*/pkgbase 2>/dev/null | sort -u)
+  repo_app base-devel dkms "${headers[@]}" || return 1
+  # Apple's firmware, taken from one of its updates: it cannot be handed out with drg.
+  aur_app facetimehd-firmware || return 1
+  version="$(sed -n -E 's/^pkg(ver|rel)=//p' "$REPO/system/facetimehd/PKGBUILD" | paste -sd-)"
+  if [[ "$(pacman -Q drg-facetimehd-dkms 2>/dev/null)" != "drg-facetimehd-dkms $version" ]]; then
+    run rm -rf "$dir" || return 1
+    run install -D -m 644 "$REPO/system/facetimehd/PKGBUILD" "$dir/PKGBUILD" || return 1
+    run env -C "$dir" PKGDEST="$dir" makepkg --install --needed --noconfirm || return 1
+  fi
+  # With a kernel that has just been updated, not until it starts.
+  root modprobe facetimehd || note "$(t "The webcam of this Mac will work after restarting.")"
 }
 
 # Macs and most NAS say on the network that they are there through Avahi. Those with Windows
@@ -1188,6 +1217,7 @@ aur_pending() { jq -r '.pending[]? | select(.aur) | .name' "${DRG_PENDING:-/var/
 aur_updates() {
   local name base dir app mine="" others="" wanted="" bases=() ready=() packages=()
   for app in $CHOSEN_APPS; do mine+=" $(app_packages "$app")"; done
+  if has_facetimehd; then mine+=" facetimehd-firmware"; fi
   for name in $(aur_pending); do
     if in_list "$name" "$mine"; then wanted+="${wanted:+ }$name"; else others+="${others:+, }$name"; fi
   done
@@ -1291,6 +1321,7 @@ update() {
     step "$(t "Packages")" root pacman -Syu --noconfirm
     if in_list claude "$CHOSEN_APPS"; then optional Claude run "$REPO/system/claude-desktop/build.sh"; fi
     if in_list qidi "$CHOSEN_APPS"; then optional "QIDI Studio" qidi; fi
+    if has_facetimehd; then optional "$(t "Webcam")" webcam_driver; fi
   fi
   aur_updates || warn "$(tf "Not done: {}" AUR)"
   # So that the bar knows. Without sudo, which may be closed by now: system/drg.rules allows it.
@@ -1455,6 +1486,7 @@ main() {
     step "$(t "Building SSDragons-hypr. The first time takes a few minutes.")" build
     step "$(t "Configuration")" configure
     step "$(t "Services")" services
+    if has_facetimehd; then optional "$(t "Webcam")" webcam_driver; fi
     restart_bar >>"$LOG" 2>&1
     if [[ "$LOGIN" == yes ]]; then step "$(t "Login screen")" login_screen; fi
     if [[ "$SPLASH" == yes ]]; then optional "$(t "Boot screen")" boot_screen; fi
