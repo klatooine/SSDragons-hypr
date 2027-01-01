@@ -201,6 +201,41 @@ pub fn from_socket(who: &'static str) -> impl Stream<Item = String> {
     })
 }
 
+/// What hypr/switcher.lua says of Alt + Tab: which one it is on, from 0, and the windows by
+/// their name. `None`: it is over.
+pub type Switching = Option<(usize, Vec<String>)>;
+
+fn switching(event: &str) -> Option<Switching> {
+    // With the configuration read again, whatever it was in the middle of is lost.
+    if event.starts_with("configreloaded>>") {
+        return Some(None);
+    }
+    let what = event.strip_prefix("custom>>drg-switch ")?;
+    if what == "end" {
+        return Some(None);
+    }
+    let (at, ids) = what.split_once(' ')?;
+    let ids: Vec<String> = ids.split(',').map(str::to_owned).collect();
+    let at = at.parse::<usize>().ok()?.checked_sub(1).filter(|n| *n < ids.len())?;
+    Some(Some((at, ids)))
+}
+
+pub fn from_switcher() -> impl Stream<Item = Switching> {
+    worker("switcher", |emit| {
+        let Some(dir) = hyprland() else { return };
+        loop {
+            if let Ok(s) = UnixStream::connect(dir.join(".socket2.sock")) {
+                for s in BufReader::new(s).lines().map_while(Result::ok).filter_map(|l| switching(&l)) {
+                    if !emit(s) {
+                        return;
+                    }
+                }
+            }
+            thread::sleep(Duration::from_secs(2));
+        }
+    })
+}
+
 /// A level, from 0 to 1, and whether it is muted.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Level {
@@ -450,6 +485,16 @@ mod tests {
         let monitors: Vec<Monitor> = serde_json::from_str(monitors).unwrap();
         let slots: Vec<Slot> = serde_json::from_str(slots).unwrap();
         sort_out(&monitors, &slots).unwrap()
+    }
+
+    #[test]
+    fn alt_tab() {
+        let on = |at: usize, ids: &[&str]| Some(Some((at, ids.iter().map(|i| (*i).to_owned()).collect())));
+        assert_eq!(super::switching("custom>>drg-switch 2 1800,1801"), on(1, &["1800", "1801"]));
+        assert_eq!((super::switching("custom>>drg-switch end"), super::switching("configreloaded>>")), (Some(None), Some(None)));
+        for other in ["custom>>other", "custom>>drg-switch 3 1800,1801", "custom>>drg-switch 0 1800", "workspace>>2"] {
+            assert_eq!(super::switching(other), None, "{other}");
+        }
     }
 
     #[test]

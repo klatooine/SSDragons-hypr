@@ -36,6 +36,9 @@ pub fn view(i: &Shell, panel: Panel) -> Piece<'_> {
     if let Some(inner) = whole {
         return i.e.piece(Shape(0.0, 0.0)).fill(color(i.e.theme.colors.window).scale_alpha(0.72)).on_press(Message::Close).around(inner);
     }
+    if panel == Panel::Switcher {
+        return crate::switcher::view(i);
+    }
     let (inner, side, top, width) = match panel {
         Panel::Launcher => (launcher(i), Horizontal::Center, 130.0, 600.0),
         Panel::Calendar => (crate::calendar::view(i), Horizontal::Center, 8.0, 400.0),
@@ -52,7 +55,7 @@ pub fn view(i: &Shell, panel: Panel) -> Piece<'_> {
         Panel::Clipboard => (clips_panel(i), Horizontal::Center, 130.0, 640.0),
         Panel::Help => (help(i), Horizontal::Center, 24.0, 1080.0),
         Panel::Menu => (menu(i), Horizontal::Right, 8.0, 330.0),
-        Panel::Apps | Panel::Workspaces => (gap(), Horizontal::Center, 0.0, 0.0),
+        Panel::Apps | Panel::Workspaces | Panel::Switcher => (gap(), Horizontal::Center, 0.0, 0.0),
     };
     let card = container(container(i.e.card(inner)).max_width(width)).align_x(side).width(Length::Fill).height(Length::Fill).padding(Padding { top, left: 14.0, right: 14.0, bottom: 14.0 });
     // A click outside the panel closes it.

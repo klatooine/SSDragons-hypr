@@ -18,6 +18,8 @@ pub struct App {
     command: Vec<String>,
     in_terminal: bool,
     keywords: String,
+    /// How its windows call themselves, if it says so. In lowercase.
+    class: String,
     /// The file with its drawing, if there is one.
     pub icon: Option<PathBuf>,
 }
@@ -74,7 +76,7 @@ fn parse(file: &str, text: &str, language: &str) -> Option<App> {
     let own = |key: &str| format!("{key}[{language}]");
     let (own_name, own_generic, own_keywords) = (own("Name"), own("GenericName"), own("Keywords"));
     let (mut name, mut local_name) = ("", "");
-    let mut icon = "";
+    let (mut icon, mut class) = ("", "");
     let (mut command, mut in_terminal, mut words) = (None, false, Vec::new());
     let mut inside = false;
     for line in text.lines() {
@@ -89,6 +91,7 @@ fn parse(file: &str, text: &str, language: &str) -> Option<App> {
             "NoDisplay" | "Hidden" if value == "true" => return None,
             "Name" => name = value,
             "Icon" => icon = value,
+            "StartupWMClass" => class = value,
             "Exec" => command = split_exec(value),
             "Terminal" => in_terminal = value == "true",
             "OnlyShowIn" if !value.split(';').any(|e| e == "Hyprland") => return None,
@@ -100,7 +103,7 @@ fn parse(file: &str, text: &str, language: &str) -> Option<App> {
         }
     }
     let name = if local_name.is_empty() { name } else { local_name }.to_owned();
-    (!name.is_empty()).then_some(App { file: file.to_owned(), keywords: plain_text(&words.join(" ")), name, command: command?, in_terminal, icon: find_icon(icon) })
+    (!name.is_empty()).then_some(App { file: file.to_owned(), keywords: plain_text(&words.join(" ")), name, command: command?, in_terminal, class: class.to_lowercase(), icon: find_icon(icon) })
 }
 
 /// Papirus first, so that they all look alike; then whatever the app brings.
@@ -189,6 +192,17 @@ pub fn start(command: &[&str]) -> Res<()> {
     Ok(())
 }
 
+/// The application of a window.
+pub fn of_window<'a>(apps: &'a [App], class: &str) -> Option<&'a App> {
+    let class = class.to_lowercase();
+    if class.is_empty() {
+        return None;
+    }
+    let by_file = |a: &&App| a.file.to_lowercase().trim_end_matches(".desktop") == class;
+    let by_program = |a: &&App| a.command.first().and_then(|c| c.rsplit('/').next()).is_some_and(|c| c.to_lowercase() == class);
+    apps.iter().find(|a| a.class == class).or_else(|| apps.iter().find(by_file)).or_else(|| apps.iter().find(by_program))
+}
+
 impl App {
     fn start(&self, file: Option<&str>) -> Res<()> {
         let terminal: &[&str] = if self.in_terminal { &["kitty", "--"] } else { &[] };
@@ -233,5 +247,14 @@ mod tests {
         assert_eq!(names("cancion"), ["Música"]);
         assert_eq!(names("mu"), ["Muelle", "Música"]);
         assert!(names("zzz").is_empty());
+    }
+
+    #[test]
+    fn whose_window() {
+        let app = |file: &str, rest: &str| parse(file, &format!("[Desktop Entry]\nName={file}\n{rest}\n"), "en").unwrap();
+        let apps = [app("org.x.Files.desktop", "Exec=/usr/bin/files"), app("mail.desktop", "Exec=run mail\nStartupWMClass=Org.X.Mail"), app("b.desktop", "Exec=/opt/Browser --new %u")];
+        let of = |class: &str| of_window(&apps, class).map(|a| a.file.as_str());
+        assert_eq!((of("org.x.files"), of("org.x.mail"), of("browser")), (Some("org.x.Files.desktop"), Some("mail.desktop"), Some("b.desktop")));
+        assert_eq!((of("other"), of("")), (None, None));
     }
 }
