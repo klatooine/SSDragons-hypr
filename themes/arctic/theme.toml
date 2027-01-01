@@ -19,6 +19,7 @@ meters = "plain"
 ui = "Nunito"
 mono = "JetBrains Mono"
 size = 16
+display = { name = "Comfortaa", size = 17 }   # the bar and the titles
 
 [motion]
 style = "smooth"

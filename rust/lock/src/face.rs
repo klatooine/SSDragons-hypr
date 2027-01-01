@@ -144,10 +144,3 @@ impl Face {
         layers.width(Length::Fill).height(Length::Fill).into()
     }
 }
-
-pub fn fonts() -> Vec<std::borrow::Cow<'static, [u8]>> {
-    macro_rules! fonts {
-        ($($f:literal),*) => { vec![$(include_bytes!(concat!("../../../fonts/", $f)).as_slice().into()),*] };
-    }
-    fonts!("Nunito-600.ttf", "Nunito-700.ttf", "ChakraPetch-SemiBold.ttf", "ChakraPetch-Bold.ttf", "JetBrainsMono-500.ttf", "JetBrainsMono-700.ttf", "Bangers-Regular.ttf")
-}

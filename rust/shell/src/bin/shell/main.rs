@@ -356,9 +356,6 @@ fn prepare() -> Res<(Paths, Vec<Theme>, Look)> {
 }
 
 fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell::Error> {
-    macro_rules! fonts {
-        ($($f:literal),*) => { vec![$(include_bytes!(concat!("../../../../../fonts/", $f)).as_slice().into()),*] };
-    }
     let boot_fn = move || {
         let i = Shell {
             uses: read_uses(&paths),
@@ -420,7 +417,7 @@ fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell
         .subscription(watch)
         .style(|_, t| iced::theme::Style { background_color: Color::TRANSPARENT, text_color: t.palette().text })
         .settings(Settings {
-            fonts: fonts!("Nunito-600.ttf", "Nunito-700.ttf", "ChakraPetch-SemiBold.ttf", "ChakraPetch-Bold.ttf", "JetBrainsMono-500.ttf", "JetBrainsMono-700.ttf", "Bangers-Regular.ttf"),
+            fonts: shell::look::fonts(),
             antialiasing: true,
             layer_settings: LayerShellSettings {
                 anchor: Anchor::Top | Anchor::Left | Anchor::Right,
@@ -558,7 +555,7 @@ fn open_panel(i: &mut Shell, p: Panel) -> Task<Message> {
         Panel::Settings => {
             read_shortcuts(i);
             i.touchpad = system::has_touchpad();
-            Task::batch([settings::load(), thumbnails(i), settings::look_for(i.set.section)])
+            Task::batch([settings::load(), look_for_apps(i.app_photos.clone()), thumbnails(i), settings::look_for(i.set.section)])
         }
         _ => Task::none(),
     };
@@ -571,6 +568,13 @@ fn read_shortcuts(i: &mut Shell) {
         eprintln!("{e}");
         Vec::new()
     });
+}
+
+/// The ones of the configuration, and those that were added to open an application.
+fn all_shortcuts(i: &Shell) -> Vec<Action> {
+    let mut all = shortcuts::of_apps(&i.e.settings.shortcuts, |file| i.apps.iter().find(|a| a.file == file).map(|a| a.name.clone()));
+    all.extend(i.shortcuts.iter().cloned());
+    all
 }
 
 /// Opens, stretches or closes the toast window depending on how many there are.
@@ -1020,6 +1024,15 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
         Message::Order(o) if o == "reload" => {
             if let Err(e) = reload(i) {
                 eprintln!("{e}");
+            }
+        }
+        Message::Order(o) if o.starts_with("launch ") => {
+            let file = &o["launch ".len()..];
+            // It may have been installed after the last look.
+            let app = i.apps.iter().find(|a| a.file == file).cloned().or_else(|| apps::all().into_iter().find(|a| a.file == file));
+            match app {
+                Some(a) => return Task::done(Message::Launch(a)),
+                None => eprintln!("{file} is not installed."),
             }
         }
         Message::Order(o) if o == "recording" => i.recording = capture::recording(),

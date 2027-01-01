@@ -2,6 +2,7 @@
 //! of things. The same piece comes out round, cut or square.
 
 use std::{
+    borrow::Cow,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -53,6 +54,34 @@ fn intern(name: &str) -> &'static str {
     n
 }
 
+macro_rules! fonts {
+    ($($f:literal),* $(,)?) => { [$(($f, include_bytes!(concat!("../../../fonts/", $f)).as_slice())),*] };
+}
+
+/// The ones the themes ask for. Each `display` is here too, in weight 400: with another, a different font is drawn.
+static FONTS: [(&str, &[u8]); 16] = fonts!(
+    "Nunito-600.ttf",
+    "Nunito-700.ttf",
+    "ChakraPetch-SemiBold.ttf",
+    "ChakraPetch-Bold.ttf",
+    "JetBrainsMono-500.ttf",
+    "JetBrainsMono-700.ttf",
+    "Bangers-Regular.ttf",
+    "BlackOpsOne-Regular.ttf",
+    "Comfortaa-Regular.ttf",
+    "NewRocker-Regular.ttf",
+    "Oxanium-SemiBold.ttf",
+    "RacingSansOne-Regular.ttf",
+    "Righteous-Regular.ttf",
+    "TiltNeon-Regular.ttf",
+    "VT323-Regular.ttf",
+    "ZenDots-Regular.ttf",
+);
+
+pub fn fonts() -> Vec<Cow<'static, [u8]>> {
+    FONTS.iter().map(|(_, bytes)| Cow::Borrowed(*bytes)).collect()
+}
+
 impl Look {
     pub fn new(theme: Theme, settings: Prefs) -> Self {
         let ui = intern(&theme.fonts.ui);
@@ -86,8 +115,8 @@ impl Look {
         let (Some(name), Some(f)) = (self.display, &self.theme.fonts.display) else { return self.label(t, size, c, strong) };
         // These come in one weight.
         let font = Font { family: Family::Name(name), ..Font::DEFAULT };
-        // Letters like these come close together: with one space, the words do too.
-        let t = t.into_fragment().replace(' ', "  ");
+        // These two have a narrow space: with one, the words look joined.
+        let t = if matches!(name, "Bangers" | "Racing Sans One") { t.into_fragment().replace(' ', "  ").into() } else { t.into_fragment() };
         Text::new(t).size(size * f32::from(f.size) / 16.0).font(font).color(color(c)).wrapping(text::Wrapping::None)
     }
 
@@ -565,7 +594,7 @@ impl<M, F: Fn(f32) -> M> canvas::Program<M> for Meter<F> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Color, Corners, Duration, Instant, SMALL, Timer};
+    use super::{Color, Corners, Duration, FONTS, Instant, SMALL, Theme, Timer};
 
     #[test]
     fn a_timer_runs_out() {
@@ -573,5 +602,18 @@ mod tests {
         let t = Timer { end: now + Duration::from_secs(5), lasts: Duration::from_secs(10), color: Color::WHITE, corners: Corners::Round, shape: SMALL };
         assert!((t.left(now) - 0.5).abs() < 1e-3);
         assert_eq!((t.left(now + Duration::from_secs(9)), t.left(now - Duration::from_secs(60))), (0.0, 1.0));
+    }
+
+    /// Without its file, iced writes with another font and says nothing.
+    #[test]
+    fn every_theme_brings_its_fonts() {
+        let plain = |t: &str| t.replace([' ', '-'], "");
+        for folder in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../themes")).unwrap().flatten() {
+            let theme = Theme::parse(&std::fs::read_to_string(folder.path().join("theme.toml")).unwrap()).unwrap();
+            let display = theme.fonts.display.expect("every theme has its own letters").name;
+            for name in [theme.fonts.ui, display] {
+                assert!(FONTS.iter().any(|(file, _)| plain(file).starts_with(&plain(&name))), "{}: {name}", theme.title);
+            }
+        }
     }
 }

@@ -66,7 +66,7 @@ fn main() -> ExitCode {
     let done = daemon(boot_fn, || "drg-greeter".to_owned(), update, view)
         .subscription(|_| Subscription::batch([event::listen().map(Message::Happened), iced::time::every(Duration::from_secs(5)).map(|_| Message::Tick)]))
         .settings(Settings {
-            fonts: face::fonts(),
+            fonts: shell::look::fonts(),
             antialiasing: true,
             layer_settings: LayerShellSettings {
                 anchor: Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right,

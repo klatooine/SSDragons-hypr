@@ -32,8 +32,10 @@ Ember and Supersonic Dragons) are not under the MIT license.
 
 ## Fonts
 
-Bangers, Chakra Petch, JetBrains Mono and Nunito, under the SIL Open Font License (`fonts/OFL-*.txt`). The
-letters of the Matrix rain are drawn from Noto Sans CJK JP, under the same license.
+Bangers, Black Ops One, Chakra Petch, Comfortaa, JetBrains Mono, New Rocker, Nunito, Oxanium, Racing Sans One,
+Righteous, Tilt Neon, VT323 and Zen Dots, under the SIL Open Font License (`fonts/OFL-*.txt`).
+Oxanium and Tilt Neon are cut down to the one style used here. The letters of the Matrix rain are drawn
+from Noto Sans CJK JP, under the same license.
 
 ## Code
 

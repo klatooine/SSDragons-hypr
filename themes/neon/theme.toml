@@ -18,6 +18,7 @@ meters = "gradient"
 ui = "Chakra Petch"
 mono = "JetBrains Mono"
 size = 16
+display = { name = "Tilt Neon", size = 18 }   # the bar and the titles
 
 [motion]
 style = "fast"

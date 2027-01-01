@@ -19,6 +19,7 @@ meters = "gradient"
 ui = "Nunito"
 mono = "JetBrains Mono"
 size = 16
+display = { name = "Righteous", size = 17 }   # the bar and the titles
 
 [motion]
 style = "smooth"

@@ -433,9 +433,9 @@ fn help(i: &Shell) -> Piece<'_> {
     // Those of the touchpad come from the settings.
     let swipes = i.touchpad.then(|| ("Touchpad".to_owned(), crate::grids::swipes(i)));
     let mut groups: Vec<(String, Vec<(String, String)>)> = Vec::new();
-    for a in &i.shortcuts {
+    for a in crate::all_shortcuts(i) {
         let Some(keys) = a.shown(&i.e.settings.shortcuts) else { continue };
-        let cells = (tr(&a.what), keys);
+        let cells = (if a.file().is_some() { a.what.clone() } else { tr(&a.what) }, keys);
         match groups.iter_mut().find(|(g, _)| *g == a.group) {
             Some((_, rows)) => rows.push(cells),
             None => groups.push((a.group.clone(), vec![cells])),

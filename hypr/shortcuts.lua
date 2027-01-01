@@ -156,6 +156,12 @@ bind("XF86MonBrightnessDown", script("brightness.sh", "5%-"), nil, with(repeats)
 bind("XF86KbdBrightnessUp", run("brightnessctl -d '*kbd_backlight' set 10%+"), nil, with(repeats))
 bind("XF86KbdBrightnessDown", run("brightnessctl -d '*kbd_backlight' set 10%-"), nil, with(repeats))
 
+-- ── Applications, added in Settings ───────────────────────────────────────────
+for name, keys in pairs(chosen) do
+  local file = name:match("^app:(.+)$")
+  if file and keys ~= "" then hl.bind(keys, run("drg launch " .. paths.quote(file)), {}) end
+end
+
 -- While Settings waits for the keys of a shortcut, none of the above runs and it gets them
 -- all. Esc, or the panel going away for whatever reason, brings them back.
 hl.define_submap("drg-keys", function()

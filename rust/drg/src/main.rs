@@ -15,7 +15,7 @@ use drg_core::{
     boot, calc, camera, capture, equalizer::Equalizer, game, hello, i18n, night,
     paths::{self, Paths},
     settings::{self, Prefs},
-    shortcuts::{self, Keys},
+    shortcuts::{self, Action, Keys},
     system::{CpuMeter, Sensor, Watts},
     theme::{self, Theme},
     wallpapers, weather, webapps,
@@ -49,6 +49,8 @@ Look
   drg shortcut                    the shortcuts that can be changed
   drg shortcut <name> <keys>      changes one: drg shortcut browser super+i
   drg shortcut <name> none|default
+  drg shortcut app:<file> <keys>  one that opens an application, by its .desktop file
+  drg launch <file>               opens that application
   drg camera on|off               the webcam; off, no program can open it
   drg weather <city>|auto|off     auto finds the city by the internet connection
 Every boot
@@ -223,16 +225,23 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
             apply(paths)?;
         }
         ["shortcut"] => {
-            let (all, prefs) = (shortcuts::all(paths)?, Prefs::load(paths)?);
+            let (mut all, prefs) = (shortcuts::all(paths)?, Prefs::load(paths)?);
+            all.extend(shortcuts::of_apps(&prefs.shortcuts, |_| None));
             for a in all.iter().filter(|a| a.name.is_some()) {
                 let keys = shortcuts::keys_of(a, &prefs.shortcuts).map_or_else(|| "none".to_owned(), |k| k.to_string());
                 println!("{:<20} {keys:<24} {}", a.name.as_deref().unwrap_or_default(), a.what);
             }
         }
         ["shortcut", name, keys @ ..] if !keys.is_empty() => {
-            let (all, prefs) = (shortcuts::all(paths)?, Prefs::load(paths)?);
+            let (mut all, prefs) = (shortcuts::all(paths)?, Prefs::load(paths)?);
+            all.extend(shortcuts::of_apps(&prefs.shortcuts, |_| None));
+            if let Some(file) = name.strip_prefix("app:").filter(|_| !prefs.shortcuts.contains_key(*name)) {
+                all.push(Action::app(file, file));
+            }
             let action = all.iter().find(|a| a.name.as_deref() == Some(*name)).ok_or_else(|| Failure(format!("There is no shortcut \"{name}\". \"drg shortcut\" lists them.")))?;
-            let changes = if *keys == ["none"] {
+            let changes = if action.file().is_some() && matches!(keys, ["none" | "default"]) {
+                vec![((*name).to_owned(), None)]
+            } else if *keys == ["none"] {
                 vec![((*name).to_owned(), Some(String::new()))]
             } else {
                 let keys = if *keys == ["default"] { action.usual() } else { Keys::parse(&keys.join(" ")) }.ok_or(Keys::HOW)?;
@@ -291,6 +300,8 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
         ["app", "open", which] => webapps::open(paths, &webapps::find(paths, which)?)?,
         ["app", "remove", which] => webapps::remove(paths, &webapps::find(paths, which)?)?,
         ["panel", which] => tell("shell", which)?,
+        // The shortcuts that open an application: the shell knows how.
+        ["launch", file] => tell("shell", &format!("launch {file}"))?,
         ["install"] => {
             let e = Command::new("bash").arg(paths.repo.join("install.sh")).arg("--apps").exec();
             return Err(Failure(format!("Cannot open the installer: {e}")));

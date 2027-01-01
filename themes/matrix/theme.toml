@@ -20,6 +20,7 @@ meters = "blocks"
 ui = "JetBrains Mono"
 mono = "JetBrains Mono"
 size = 15
+display = { name = "VT323", size = 24 }   # the bar and the titles
 
 [motion]
 style = "sharp"
