@@ -72,7 +72,7 @@ pub fn hyprland(t: &Theme, a: &Prefs, game: bool) -> String {
     put("id", lua(&t.id));
     put("keyboard", lua(&a.keyboard));
     put("font", lua(&t.fonts.ui));
-    put("background", lua(&c.bar.hypr()));
+    put("background", lua(&c.window.hypr()));
     put("gap", v.gap.to_string());
     put("border", v.border.to_string());
     put("active_border", gradient(&t.active_border(), None));

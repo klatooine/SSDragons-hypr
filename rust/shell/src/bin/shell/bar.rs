@@ -25,6 +25,8 @@ pub fn bar(i: &Shell) -> Piece<'_> {
 
 fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
     let (e, c) = (&i.e, &i.e.theme.colors);
+    // On a bar as bright as an orange one, red would not be seen.
+    let warning = if c.alert.contrast(c.bar) < 3.0 { c.accent } else { c.alert };
     let size = 15.0;
     let button = |drawing: &'static [u8], extra: Option<String>, m: Message| -> Piece<'_> {
         let mut cells = row![icon(drawing, 19.0, color(c.text))].spacing(6).align_y(Center);
@@ -97,7 +99,7 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
         .push(i.pulse.headset.map(|(p, _)| button(ico::HEADPHONES, Some(format!("{p}")), Message::Toggle(Panel::Sound))))
         .push(i.recording.as_ref().map(|r| {
             let seconds = (i.time().timestamp().as_second() - r.since).max(0);
-            let cells = row![icon(ico::STOP, 19.0, color(c.alert)), e.sign(format!("{}:{:02}", seconds / 60, seconds % 60), size, c.alert, true)].spacing(6).align_y(Center);
+            let cells = row![icon(ico::STOP, 19.0, color(warning)), e.sign(format!("{}:{:02}", seconds / 60, seconds % 60), size, warning, true)].spacing(6).align_y(Center);
             let inner = container(cells).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0);
             e.piece(SMALL).hover(color(c.raised)).on_press(Message::Session(&["drg", "capture", "record"])).around(inner)
         }))
@@ -106,9 +108,9 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
         .push(volume);
     // In use it says by whom, and there a click opens the settings: a call is not cut by accident.
     right = right.push(i.camera.as_ref().map(|cam| {
-        let col = if cam.users.is_empty() { color(if cam.on { c.text } else { c.muted }).scale_alpha(if cam.on { 1.0 } else { 0.7 }) } else { color(c.alert) };
+        let col = if cam.users.is_empty() { color(if cam.on { c.text } else { c.muted }).scale_alpha(if cam.on { 1.0 } else { 0.7 }) } else { color(warning) };
         let who = cam.users.first().map(|u| if cam.users.len() > 1 { format!("{} +{}", short(u), cam.users.len() - 1) } else { short(u) });
-        let cells = row![icon(if cam.on || !cam.users.is_empty() { ico::CAMERA } else { ico::CAMERA_OFF }, 19.0, col)].push(who.map(|w| e.sign(w, size, c.alert, true))).spacing(6).align_y(Center);
+        let cells = row![icon(if cam.on || !cam.users.is_empty() { ico::CAMERA } else { ico::CAMERA_OFF }, 19.0, col)].push(who.map(|w| e.sign(w, size, warning, true))).spacing(6).align_y(Center);
         let to = if cam.users.is_empty() { Message::SwitchCamera(!cam.on) } else { Message::Settings(Section::Privacy) };
         e.piece(SMALL).hover(color(c.raised)).on_press(to).around(container(cells).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0))
     }));
@@ -130,7 +132,7 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
         e.piece(SMALL).hover(color(c.raised)).on_press(Message::Toggle(Panel::Battery)).around(inner)
     }));
     right = right.push(i.pulse.battery.map(|(p, plugged)| {
-        let col = if p <= 15 && !plugged { c.alert } else { c.text };
+        let col = if p <= 15 && !plugged { warning } else { c.text };
         let cells = row![icon(if plugged { ico::BOLT } else { ico::BATTERY }, 19.0, color(col)), e.sign(format!("{p}%"), size, col, false)].spacing(6).align_y(Center);
         let inner = container(cells).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0);
         e.piece(SMALL).hover(color(c.raised)).on_press(Message::Toggle(Panel::Battery)).around(inner)

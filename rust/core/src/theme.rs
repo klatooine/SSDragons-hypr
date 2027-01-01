@@ -48,6 +48,19 @@ impl Color {
     pub fn with_alpha(self, a: u8) -> Self {
         Self { a, ..self }
     }
+
+    /// How well one reads on the other, as WCAG counts it: from 1, nothing, to 21.
+    pub fn contrast(self, other: Self) -> f32 {
+        let light = |c: Self| {
+            let [r, g, b] = [c.r, c.g, c.b].map(|v| {
+                let v = f32::from(v) / 255.0;
+                if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+            });
+            0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+        };
+        let (a, b) = (light(self), light(other));
+        a.max(b) / a.min(b)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

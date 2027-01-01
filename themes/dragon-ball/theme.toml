@@ -9,7 +9,7 @@ size = 14
 border = 2
 gap = 12
 glow = 22
-active_border = ["#ff9a2e", "#4cc3ff"]   # the orange and the blue of the suit
+active_border = ["#ff7a14", "#2f6fe0"]   # the orange and the blue of the suit
 
 [bar]
 workspaces = "dots"
@@ -25,18 +25,18 @@ display = { name = "Bangers", size = 19 }   # the bar and the titles
 style = "fast"
 
 [colors]
-bar = "#0b1a33"
-panel = "#10223f"
-window = "#0c1b34"
-raised = "#1f3c68"
-line = "#35598f"
-edge = "#ff9a2e59"
-text = "#fff6e6"
-muted = "#b9cbe6"
-accent = "#ffa53d"
-second = "#5cc8ff"
-ink = "#2a1400"
-alert = "#ff6a6a"
+bar = "#bf4500"
+panel = "#0f2350"
+window = "#0b1a3d"
+raised = "#1f418a"
+line = "#3a63b8"
+edge = "#ff8a1f80"
+text = "#fff8ea"
+muted = "#c3d2f0"
+accent = "#ffc31f"
+second = "#5cb8ff"
+ink = "#2a1600"
+alert = "#ff6a5c"
 
 [terminal]
 normal = ["#17294a", "#ff6a6a", "#7fd67a", "#ffc04d", "#5cb4ff", "#ff8fd0", "#4fd8d8", "#dde6f4"]

@@ -52,7 +52,7 @@ fn hyprland(what: &str) -> Res<Value> {
 
 /// The area drawn with the mouse. `None`: Esc. With `whole`, a click chooses a whole screen.
 fn pick(theme: &Theme, whole: bool) -> Option<String> {
-    let (veil, line) = (format!("{}66", theme.colors.bar.hex()), format!("{}ff", theme.colors.accent.hex()));
+    let (veil, line) = (format!("{}66", theme.colors.window.hex()), format!("{}ff", theme.colors.accent.hex()));
     let mut args = vec!["-d", "-b", &veil, "-c", &line, "-w", "2"];
     if whole {
         args.push("-o");

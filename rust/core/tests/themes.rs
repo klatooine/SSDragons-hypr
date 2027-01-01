@@ -406,3 +406,15 @@ fn another_font_for_the_bar() {
     assert!(Theme::parse(&good.replace(&format!("\"{name}\""), "\"\"")).is_err());
     assert!(Theme::parse(&good.replace("size = 19", "size = 99")).is_err());
 }
+
+#[test]
+fn the_bar_can_be_read() {
+    let d = tempfile::tempdir().unwrap();
+    for t in theme::all(&paths(d.path())).unwrap().0 {
+        let c = &t.colors;
+        assert!(c.text.contrast(c.bar) >= 4.5, "{}: the text", t.id);
+        // When the alert is not seen there, the bar warns with the accent.
+        assert!(c.alert.contrast(c.bar).max(c.accent.contrast(c.bar)) >= 3.0, "{}: the warnings", t.id);
+        assert!(c.alert.contrast(c.panel) >= 4.5, "{}: the alert", t.id);
+    }
+}

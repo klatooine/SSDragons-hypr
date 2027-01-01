@@ -111,7 +111,7 @@ fn tile<'a>(i: &'a Shell, w: &'a Workspace, (wide, tall): (f32, f32), chosen: bo
     let (wide, tall) = (wide - 6.0, tall - 6.0);
     // One turned on its side leaves room at both sides.
     let (inner_wide, inner_tall) = if w.shape * tall <= wide { (w.shape * tall, tall) } else { (wide, wide / w.shape) };
-    let back = color(c.bar);
+    let back = color(c.window);
     let wallpaper = i.wallpaper.as_ref().and_then(|f| i.thumbnails.get(f));
     let mut all = Stack::new().width(inner_wide).height(inner_tall);
     all = all.push(match wallpaper {

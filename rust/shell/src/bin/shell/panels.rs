@@ -34,7 +34,7 @@ pub fn view(i: &Shell, panel: Panel) -> Piece<'_> {
         _ => None,
     };
     if let Some(inner) = whole {
-        return i.e.piece(Shape(0.0, 0.0)).fill(color(i.e.theme.colors.bar).scale_alpha(0.72)).on_press(Message::Close).around(inner);
+        return i.e.piece(Shape(0.0, 0.0)).fill(color(i.e.theme.colors.window).scale_alpha(0.72)).on_press(Message::Close).around(inner);
     }
     let (inner, side, top, width) = match panel {
         Panel::Launcher => (launcher(i), Horizontal::Center, 130.0, 600.0),
@@ -56,7 +56,7 @@ pub fn view(i: &Shell, panel: Panel) -> Piece<'_> {
     };
     let card = container(container(i.e.card(inner)).max_width(width)).align_x(side).width(Length::Fill).height(Length::Fill).padding(Padding { top, left: 14.0, right: 14.0, bottom: 14.0 });
     // A click outside the panel closes it.
-    i.e.piece(Shape(0.0, 0.0)).fill(color(i.e.theme.colors.bar).scale_alpha(0.28)).on_press(Message::Close).around(card)
+    i.e.piece(Shape(0.0, 0.0)).fill(color(i.e.theme.colors.window).scale_alpha(0.28)).on_press(Message::Close).around(card)
 }
 
 pub fn number(v: Option<f32>, u: &str) -> Option<String> {

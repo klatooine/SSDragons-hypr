@@ -129,9 +129,9 @@ impl Face {
 
         let top = container(column![time, date].align_x(Center)).center_x(Length::Fill).padding(Padding { top: 90.0, ..Padding::ZERO });
         let bottom = container(bottom).center_x(Length::Fill).height(Length::Fill).align_y(Vertical::Bottom).padding(Padding { bottom: 90.0, ..Padding::ZERO });
-        let veil = color(c.bar).scale_alpha(0.38);
+        let veil = color(c.window).scale_alpha(0.38);
         let veil = container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style::default().background(veil));
-        let base = color(c.bar);
+        let base = color(c.window);
         let base = container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style::default().background(Color { a: 1.0, ..base }));
         let mut layers = Stack::new().push(base);
         if let Some(f) = &self.wallpaper {
