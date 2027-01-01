@@ -8,6 +8,7 @@ What each part does, how to change it and what it does not cover. To install, se
 [power menu](#power-menu) ·
 [touchpad](#touchpad) ·
 [mouse and keyboard](#mouse-and-keyboard) ·
+[shortcuts](#shortcuts) ·
 [monitors](#monitors) ·
 [themes and wallpapers](#themes-and-wallpapers) ·
 [night light](#night-light) ·
@@ -79,6 +80,23 @@ The mouse wheel comes inverted, as on a phone. The installer asks, and Settings,
 `drg mouse-scroll normal` changes it. The touchpad is not affected.
 
 If a Mac has the `º` and `<` keys swapped, the same section swaps them back, only for the Apple keyboard.
+
+## Shortcuts
+
+`Super + H` lists them. To change one, open Settings, Shortcuts, click it and press the new keys: a letter,
+F1 to F12 or a key such as Space or Enter, with Super or Alt, and Ctrl or Shift if you like. If another
+shortcut has those keys, it asks before taking them. Any of them can also be left without keys, or go back to
+the ones it came with.
+
+![Settings, Shortcuts, asking about keys that are taken](../art/screenshots/shortcuts.jpg)
+
+The numbers, the arrows, the comma, the period, Print, the mouse and the media keys always do the same.
+
+The changes are in `~/.config/drg/settings.toml`, which updates do not touch. If an update brings a new
+shortcut with keys that you gave to another, yours stays and the new one comes without keys.
+
+`drg shortcut` lists the names, `drg shortcut browser super+i` changes one, and `none` or `default` in place
+of the keys leaves it without them or as it came. The rest of this manual gives the keys they come with.
 
 ## Monitors
 
@@ -381,6 +399,7 @@ vulnerabilities once a week:
 ```sh
 (cd rust && cargo test --workspace && cargo clippy --workspace --all-targets)
 tests/installer.sh
+lua5.4 tests/shortcuts.lua
 ```
 
 These two are run by hand, from the root of the repo:

@@ -59,6 +59,7 @@ use drg_core::{
     i18n::{self, t, tf},
     apply::{self, run_quiet},
     settings::{self as prefs, Place, Prefs},
+    shortcuts::{self, Action},
     weather::Weather,
     wallpapers::{self, Wallpaper},
     paths::Paths,
@@ -144,6 +145,8 @@ impl Panel {
 enum Setting {
     /// What a swipe does, by its name in the settings.
     Gesture(&'static str, &'static str),
+    /// The keys of some shortcuts, by their name. `None`: the usual ones.
+    Shortcuts(Vec<(String, Option<String>)>),
     /// These three, by the name they have in the file.
     Word(&'static str, String),
     Number(&'static str, i64),
@@ -320,7 +323,7 @@ struct Shell {
     request_tx: Option<Sender<Request>>,
     menu: Option<(TrayIcon, Vec<MenuItem>)>,
     clips: Vec<Clip>,
-    shortcuts: Vec<(String, Vec<(String, String)>)>,
+    shortcuts: Vec<Action>,
     game: bool,
     recording: Option<Recording>,
     /// `None`: there is none.
@@ -463,7 +466,10 @@ fn watch(i: &Shell) -> Subscription<Message> {
     if i.osd.is_some() || i.notices.iter().any(|a| matches!(a.until, Some(Some(_)))) {
         all.push(iced::time::every(Duration::from_millis(250)).map(|_| Message::Sweep));
     }
-    if i.open.is_some() {
+    if i.open.is_some() && i.set.keys.is_listening() {
+        // These keys are for the shortcut, not for the panel.
+        all.push(settings::listen());
+    } else if i.open.is_some() {
         all.push(event::listen_with(|e, _, _| match e {
             Event::Keyboard(keyboard::Event::KeyPressed { key: keyboard::Key::Named(k @ (Named::Escape | Named::ArrowDown | Named::ArrowUp | Named::ArrowLeft | Named::ArrowRight | Named::Enter)), .. }) => Some(Message::KeyPress(k)),
             _ => None,
@@ -535,7 +541,7 @@ fn open_panel(i: &mut Shell, p: Panel) -> Task<Message> {
             Task::perform(feeds::job(clips::all), |c| c.map_or(Message::Nothing, Message::Clips))
         }
         Panel::Help => {
-            i.shortcuts = parse_shortcuts(&std::fs::read_to_string(i.paths.repo.join("hypr/shortcuts.lua")).unwrap_or_default());
+            read_shortcuts(i);
             i.touchpad = system::has_touchpad();
             Task::none()
         }
@@ -550,6 +556,7 @@ fn open_panel(i: &mut Shell, p: Panel) -> Task<Message> {
             Task::none()
         }
         Panel::Settings => {
+            read_shortcuts(i);
             i.touchpad = system::has_touchpad();
             Task::batch([settings::load(), thumbnails(i), settings::look_for(i.set.section)])
         }
@@ -558,19 +565,12 @@ fn open_panel(i: &mut Shell, p: Panel) -> Task<Message> {
     new.chain(extra_task)
 }
 
-/// Shortcuts carry their description as "Group|What it does|Keys".
-fn parse_shortcuts(lua: &str) -> Vec<(String, Vec<(String, String)>)> {
-    let mut groups: Vec<(String, Vec<(String, String)>)> = Vec::new();
-    for chunk in lua.lines().filter(|l| !l.trim_start().starts_with("--")).flat_map(|l| l.split('"')) {
-        let parts: Vec<&str> = chunk.split('|').collect();
-        let [group, what, keys] = parts[..] else { continue };
-        let cells = (what.to_owned(), keys.to_owned());
-        match groups.iter_mut().find(|(g, _)| g == group) {
-            Some((_, rows)) => rows.push(cells),
-            None => groups.push((group.to_owned(), vec![cells])),
-        }
-    }
-    groups
+/// From the configuration of Hyprland itself, so they are never out of date.
+fn read_shortcuts(i: &mut Shell) {
+    i.shortcuts = shortcuts::all(&i.paths).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        Vec::new()
+    });
 }
 
 /// Opens, stretches or closes the toast window depending on how many there are.
@@ -713,6 +713,7 @@ fn save(i: &mut Shell, a: Setting) -> Res<()> {
     let r = &i.paths;
     match a {
         Setting::Gesture(name, job) => prefs::update(r, &["gestures", name], job),
+        Setting::Shortcuts(all) => prefs::set_shortcuts(r, &all),
         Setting::Word(key, v) => prefs::update(r, &[key], v),
         Setting::Number(key, v) => prefs::update(r, &[key], v),
         Setting::Flag(key, v) => prefs::update(r, &[key], v),
@@ -1230,16 +1231,5 @@ fn view(i: &Shell, id: window::Id) -> Piece<'_> {
         _ if i.toasts == Some(id) => panels::toasts(i),
         _ if i.closing.contains(&id) => panels::gap(),
         _ => bar::bar(i),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn help_comes_from_the_shortcuts() {
-        let g = super::parse_shortcuts(include_str!("../../../../../hypr/shortcuts.lua"));
-        let count: usize = g.iter().map(|(_, f)| f.len()).sum();
-        assert!(g.len() >= 6 && count > 40, "{} groups, {count} shortcuts", g.len());
-        assert!(g.iter().any(|(n, f)| n == "Open" && f.contains(&("Terminal".into(), "Super + Enter".into()))));
     }
 }

@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fs, io::ErrorKind};
 use serde::Deserialize;
 use toml_edit::{DocumentMut, Item, Table, value};
 
-use crate::{Failure, Res, at, equalizer::{self, Equalizer, Gains}, paths::{self, Paths}, theme::Theme};
+use crate::{Failure, Res, at, equalizer::{self, Equalizer, Gains}, paths::{self, Paths}, shortcuts::Keys, theme::Theme};
 
 /// What happens with the theme, or with its wallpaper, when the computer boots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -140,6 +140,9 @@ pub struct Prefs {
     pub invert_mouse_scroll: bool,
     /// Of the ones in `GESTURES`, those that were changed.
     pub gestures: BTreeMap<String, String>,
+    /// The keys of the actions that were changed, by their name in hypr/shortcuts.lua:
+    /// `Super + Shift + M`, or nothing for none.
+    pub shortcuts: BTreeMap<String, String>,
     /// Installs critical security updates on its own.
     pub security_updates: bool,
     /// Tells once a day about the rest.
@@ -180,6 +183,7 @@ impl Default for Prefs {
             swap_mac_keys: false,
             invert_mouse_scroll: true,
             gestures: BTreeMap::new(),
+            shortcuts: BTreeMap::new(),
             security_updates: true,
             update_notices: true,
             place: None,
@@ -252,6 +256,10 @@ impl Prefs {
                 let names = GESTURES.map(|(g, _)| g).join(", ");
                 return Err(Failure(format!("gestures: \"{name} = {job}\" is not right. They are {names}, and each one can do: {}.", GESTURE_JOBS.join(", "))));
             }
+        }
+        // One that no longer exists does nothing: an update may drop an action.
+        if let Some((name, keys)) = a.shortcuts.iter().find(|(_, k)| !k.is_empty() && Keys::parse(k).is_none()) {
+            return Err(Failure(format!("shortcuts: \"{name} = {keys}\" is not right. {}", Keys::HOW)));
         }
         // Both end up in generated files and in paths.
         let plain = |s: &str| !s.is_empty() && s.len() <= 40 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_,()".contains(&b));
@@ -330,6 +338,21 @@ pub fn set_equalizer(paths: &Paths, which: Equalizer, bands: &Gains) -> Res<Pref
     edit(paths, |doc| {
         doc["equalizer"] = value(which.id());
         doc["equalizer_bands"] = value(bands.iter().copied().collect::<toml_edit::Value>());
+        Ok(())
+    })
+}
+
+/// The keys of each one, by its name. `None`: the usual ones.
+pub fn set_shortcuts(paths: &Paths, changes: &[(String, Option<String>)]) -> Res<Prefs> {
+    edit(paths, |doc| {
+        let all = doc.entry("shortcuts").or_insert(Item::Table(Table::new()));
+        let all = all.as_table_like_mut().ok_or("\"shortcuts\" has to be a section.")?;
+        for (name, keys) in changes {
+            match keys {
+                Some(k) => drop(all.insert(name, value(k.as_str()))),
+                None => drop(all.remove(name)),
+            }
+        }
         Ok(())
     })
 }

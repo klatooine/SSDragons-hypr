@@ -2,6 +2,7 @@
 
 mod firewall;
 mod printers;
+mod shortcuts;
 mod webapps;
 
 use std::{
@@ -54,6 +55,7 @@ pub enum Section {
     Screen,
     Animations,
     Keyboard,
+    Shortcuts,
     Touchpad,
     Printers,
     Language,
@@ -67,7 +69,7 @@ pub enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 14] = [Self::Themes, Self::Screen, Self::Animations, Self::Keyboard, Self::Touchpad, Self::Printers, Self::Language, Self::Time, Self::Weather, Self::Privacy, Self::Firewall, Self::Certificate, Self::Apps, Self::Updates];
+    const ALL: [Self; 15] = [Self::Themes, Self::Screen, Self::Animations, Self::Keyboard, Self::Shortcuts, Self::Touchpad, Self::Printers, Self::Language, Self::Time, Self::Weather, Self::Privacy, Self::Firewall, Self::Certificate, Self::Apps, Self::Updates];
 
     pub fn of(name: &str) -> Option<Self> {
         Some(match name {
@@ -75,6 +77,7 @@ impl Section {
             "screen" => Self::Screen,
             "animations" => Self::Animations,
             "keyboard" => Self::Keyboard,
+            "shortcuts" => Self::Shortcuts,
             "touchpad" => Self::Touchpad,
             "printers" => Self::Printers,
             "language" => Self::Language,
@@ -95,6 +98,7 @@ impl Section {
             Self::Screen => (t("Screen"), ico::SCREEN),
             Self::Animations => (t("Animations"), ico::MOTION),
             Self::Keyboard => (t("Keys and mouse"), ico::KEYBOARD),
+            Self::Shortcuts => (t("Shortcuts"), ico::SHORTCUT),
             Self::Touchpad => (t("Touchpad"), ico::TOUCHPAD),
             Self::Printers => (t("Printers"), ico::PRINTER),
             Self::Language => (t("Language"), ico::GLOBE),
@@ -222,6 +226,7 @@ pub struct State {
     /// The one that has just been loaded.
     done: Option<PathBuf>,
     printers: printers::State,
+    pub keys: shortcuts::State,
     firewall: firewall::State,
     webapps: webapps::State,
     /// The swipe that is open.
@@ -239,6 +244,7 @@ impl State {
         (self.typed, self.cities, self.failed) = (String::new(), None, None);
         (self.password, self.file, self.done) = (String::new(), None, None);
         self.printers.closed();
+        self.keys.closed();
         self.firewall.closed();
         self.webapps.closed();
         self.drafts.clear();
@@ -285,6 +291,7 @@ pub enum Event {
     File(PathBuf),
     Password(String),
     Printers(printers::Event),
+    Shortcuts(shortcuts::Event),
     Firewall(firewall::Event),
     WebApps(webapps::Event),
     /// Opens the jobs of a swipe, or closes them.
@@ -297,6 +304,8 @@ pub enum Event {
 pub fn watch_printers() -> Subscription<Message> {
     Subscription::run(shell::printers::watch).map(|p| send(Event::Printers(printers::Event::Now(p))))
 }
+
+pub use shortcuts::listen;
 
 fn send(e: Event) -> Message {
     Message::Set(e)
@@ -531,6 +540,7 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
             s.file = (!same).then_some(file);
             return iced::widget::operation::focus("password");
         }
+        Event::Shortcuts(e) => return shortcuts::update(i, e),
         Event::Printers(e) => return printers::update(&mut s.printers, e),
         Event::Firewall(e) => return firewall::update(&mut s.firewall, i.open.is_some(), e),
         Event::WebApps(e) => return webapps::update(&mut s.webapps, &i.paths, e),
@@ -603,6 +613,7 @@ pub fn view(i: &Shell) -> Piece<'_> {
         Section::Screen => screen(i),
         Section::Animations => animations(i),
         Section::Keyboard => keyboard(i),
+        Section::Shortcuts => shortcuts::view(i),
         Section::Touchpad => touchpad(i),
         Section::Printers => printers::view(i),
         Section::Language => language(i),
