@@ -8,6 +8,7 @@ mod grids;
 mod kept;
 mod panels;
 mod settings;
+mod switcher;
 mod weather;
 
 use std::{
@@ -104,6 +105,8 @@ enum Panel {
     Apps,
     /// The workspaces, on the whole screen too.
     Workspaces,
+    /// The windows, while Alt + Tab lasts. Hyprland keeps the keys.
+    Switcher,
     Calendar,
     System,
     Weather,
@@ -207,6 +210,10 @@ enum Message {
     Thumbnail(PathBuf, Handle),
     Overview(Option<Overview>),
     WindowPicture(String, Handle),
+    Switching(feeds::Switching),
+    Switchable(Option<((f32, f32), Vec<overview::Open>)>),
+    /// That window was clicked. `None`: outside.
+    Pick(Option<String>),
     /// Leaves for that workspace.
     Leave(String),
     Opened(window::Id),
@@ -297,6 +304,7 @@ struct Shell {
     wallpaper: Option<PathBuf>,
     /// How each window looked the last time, by its number.
     window_pictures: HashMap<String, Handle>,
+    switcher: switcher::State,
     touchpad: bool,
     /// The bands of the equalizer are in view.
     advanced: bool,
@@ -382,6 +390,7 @@ fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell
             overview: None,
             wallpaper: None,
             window_pictures: HashMap::new(),
+            switcher: switcher::State::default(),
             touchpad: false,
             advanced: false,
             set: settings::State::default(),
@@ -439,6 +448,7 @@ fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell
 fn watch(i: &Shell) -> Subscription<Message> {
     let mut all = vec![
         Subscription::run(feeds::from_hyprland).map(Message::Workspaces),
+        Subscription::run(feeds::from_switcher).map(Message::Switching),
         Subscription::run(feeds::from_audio).map(Message::Sound),
         Subscription::run(feeds::from_camera).map(Message::Camera),
         Subscription::run(feeds::from_sensors).map(Message::Pulse),
@@ -511,15 +521,17 @@ fn open_panel(i: &mut Shell, p: Panel) -> Task<Message> {
     let id = window::Id::unique();
     i.open = Some((id, p));
     (i.q, i.chosen, i.month) = (String::new(), 0, 0);
+    // Alt + Tab also goes over what is full screen, and takes no keys.
+    let (layer, keyboard) = if p == Panel::Switcher { (Layer::Overlay, KeyboardInteractivity::None) } else { (Layer::Top, KeyboardInteractivity::Exclusive) };
     let new = Task::done(Message::NewLayerShell {
         id,
         settings: NewLayerShellSettings {
             size: Some((0, 0)),
-            layer: Layer::Top,
+            layer,
             anchor: Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right,
             exclusive_zone: Some(0),
             margin: None,
-            keyboard_interactivity: KeyboardInteractivity::Exclusive,
+            keyboard_interactivity: keyboard,
             output_option: OutputOption::None,
             events_transparent: false,
             namespace: Some("drg-panel".into()),
@@ -1217,6 +1229,9 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
             i.overview = Some(o);
             return Task::run(overview::pictures(ids), |(id, h)| Message::WindowPicture(id, h));
         }
+        Message::Switching(s) => return switcher::go(i, s),
+        Message::Switchable(all) => return switcher::fill(i, all),
+        Message::Pick(id) => switcher::pick(id),
         Message::WindowPicture(id, h) => {
             i.window_pictures.insert(id, h);
         }

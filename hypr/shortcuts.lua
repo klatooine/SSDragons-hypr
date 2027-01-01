@@ -10,6 +10,7 @@
 local paths = require("paths")
 local mail = require("mail")
 local fixed = require("fixed")
+local switcher = require("switcher")
 local d = hl.dsp
 
 -- The ones that were changed, by their name: "" is none at all.
@@ -17,6 +18,9 @@ local chosen = require("theme").shortcuts
 local taken = {}
 for _, keys in pairs(chosen) do taken[keys] = true end
 
+local used = {}
+
+-- Gives back the keys it ended up with, if any.
 local function bind(keys, action, description, options)
   options = options or {}
   local own = chosen[description and description:match("^[^|]+|[^|]+|[^|]+|(.+)$") or 0]
@@ -25,7 +29,9 @@ local function bind(keys, action, description, options)
   if not own and taken[keys] then return end
   keys = own or keys
   options.description = description
+  used[keys] = true
   hl.bind(keys, action, options)
+  return keys
 end
 
 local function run(command) return d.exec_cmd(command) end
@@ -42,10 +48,7 @@ for key, side in pairs(arrows) do
   bind("SUPER + " .. key, d.focus({ direction = side }),
     key == "left" and "Move around|Another window|Super + arrows" or nil)
 end
-bind("ALT + Tab", function()
-  hl.dispatch(d.window.cycle_next())
-  hl.dispatch(d.window.alter_zorder({ mode = "top" }))
-end, "Move around|Next window|Alt + Tab|next-window")
+local switch = bind("ALT + Tab", switcher.next, "Move around|Switch windows|Alt + Tab|next-window")
 
 for i = 1, 10 do
   local key = tostring(i % 10)
@@ -160,6 +163,12 @@ bind("XF86KbdBrightnessDown", run("brightnessctl -d '*kbd_backlight' set 10%-"),
 for name, keys in pairs(chosen) do
   local file = name:match("^app:(.+)$")
   if file and keys ~= "" then hl.bind(keys, run("drg launch " .. paths.quote(file)), {}) end
+end
+
+-- The rest of the keys of Alt + Tab, once it is known which ones are free.
+if switch then
+  local back = switcher.back(switch)
+  switcher.bind(switch, back, not used[back] and not taken[back])
 end
 
 -- While Settings waits for the keys of a shortcut, none of the above runs and it gets them

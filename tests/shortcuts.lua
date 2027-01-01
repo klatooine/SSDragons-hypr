@@ -7,7 +7,7 @@ local anything
 anything = setmetatable({}, { __index = function() return anything end, __call = function() return anything end })
 
 local function load_with(chosen)
-  for _, name in ipairs({ "shortcuts", "mail", "fixed" }) do package.loaded[name] = nil end
+  for _, name in ipairs({ "shortcuts", "mail", "fixed", "switcher" }) do package.loaded[name] = nil end
   require("theme").shortcuts = chosen
   local bound, submap = {}, nil
   hl = setmetatable({

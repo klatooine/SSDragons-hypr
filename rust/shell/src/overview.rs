@@ -43,6 +43,16 @@ pub struct Overview {
     pub free: Option<i64>,
 }
 
+/// A window to jump to with Alt + Tab.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Open {
+    pub id: String,
+    pub class: String,
+    pub title: String,
+    /// The number of its workspace, if it has one.
+    pub workspace: Option<i64>,
+}
+
 #[derive(Deserialize)]
 struct Place {
     id: Option<i64>,
@@ -81,6 +91,8 @@ struct Client {
     #[serde(rename = "stableId")]
     id: String,
     class: String,
+    #[serde(default)]
+    title: String,
     mapped: bool,
     #[serde(default)]
     hidden: bool,
@@ -129,6 +141,16 @@ fn sort_out(monitors: &str, places: &str, clients: &str) -> Option<Overview> {
     Some(Overview { screen: here.size(), workspaces, free })
 }
 
+/// The size of the monitor in use, and all the windows.
+pub fn open() -> Option<((f32, f32), Vec<Open>)> {
+    let dir = hyprland()?;
+    let monitors: Vec<Monitor> = serde_json::from_str(&ask(&dir, "j/monitors")?).ok()?;
+    let clients: Vec<Client> = serde_json::from_str(&ask(&dir, "j/clients")?).ok()?;
+    let screen = monitors.iter().find(|m| m.focused).or(monitors.first())?.size();
+    let all = clients.into_iter().map(|c| Open { id: c.id, class: c.class, title: c.title, workspace: c.workspace.id.filter(|id| *id > 0) });
+    Some((screen, all.collect()))
+}
+
 /// Each one as soon as it is ready. They stay in memory and go nowhere else.
 pub fn pictures(ids: Vec<String>) -> impl Stream<Item = (String, Handle)> {
     spread(ids, |id| picture(&id).map(|h| (id, h)))
@@ -164,9 +186,22 @@ pub fn tidy(pictures: &mut HashMap<String, Handle>, o: &Overview) {
     pictures.retain(|id, _| o.workspaces.iter().flat_map(|w| &w.windows).any(|w| w.id == *id));
 }
 
+/// The same as `grid` for Alt + Tab: in as few lines as they can be while they are still
+/// easy to tell apart, and no bigger than needed.
+pub fn strip(count: usize, shape: f32, room: (f32, f32), gap: f32, label: f32) -> (usize, f32) {
+    const SMALL: f32 = 200.0;
+    const BIG: f32 = 300.0;
+    let count = count.max(1);
+    (1..=count)
+        .map(|lines| (lines, count.div_ceil(lines)))
+        .map(|(lines, columns)| (lines as f32, columns, ((room.0 - gap * (columns - 1) as f32) / columns as f32).min(BIG)))
+        .find(|(lines, _, wide)| *wide >= SMALL && (wide / shape + label) * lines + gap * (lines - 1.0) <= room.1)
+        .map_or_else(|| grid(count, shape, room, gap, label), |(_, columns, wide)| (columns, wide))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{grid, sort_out};
+    use super::{grid, sort_out, strip};
 
     #[test]
     fn what_there_is() {
@@ -183,6 +218,18 @@ mod tests {
         assert_eq!(o.workspaces[0].windows.iter().map(|w| w.id.as_str()).collect::<Vec<_>>(), ["c", "b", "a"]);
         assert_eq!((o.workspaces[0].windows[1].at, o.workspaces[0].windows[1].size), ((0.5, 0.0), (0.25, 1.0)));
         assert_eq!((o.workspaces[2].windows[0].at, o.workspaces[2].windows[0].size), ((0.0, 0.0), (0.5, 0.5)));
+    }
+
+    #[test]
+    fn as_few_lines_as_possible() {
+        let strip = |count| strip(count, 1.6, (1300.0, 700.0), 16.0, 40.0);
+        assert_eq!((strip(1), strip(4), strip(5).0, strip(6).0, strip(7).0), ((1, 300.0), (4, 300.0), 5, 6, 4));
+        for count in 1..=90 {
+            let (columns, wide) = strip(count);
+            let lines = count.div_ceil(columns) as f32;
+            assert!(wide * columns as f32 + 16.0 * (columns - 1) as f32 <= 1300.5, "{count}");
+            assert!(wide <= 40.0 || (wide / 1.6 + 40.0) * lines + 16.0 * (lines - 1.0) <= 700.5, "{count}");
+        }
     }
 
     #[test]
