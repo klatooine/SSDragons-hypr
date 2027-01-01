@@ -68,20 +68,21 @@ On the MacBook Pros that need them, the installer also adds fixes for
 ## Themes
 
 A theme is a folder with a `theme.toml`, its wallpapers and a WGSL shader. The shader draws the animated
-wallpaper and the screensaver.
+wallpaper and the screensaver. Each has its own font for the bar, the titles and the clock of the lock screen;
+the rest is in one that is easier to read.
 
-| Theme | Corners | Animated scene |
-|---|---|---|
-| Space | round | ship's cabin, radar sweeps, a turning galaxy |
-| Neon Tokyo | cut | rain, steam and failing neon signs |
-| Matrix | square | code rain that forms the dragon |
-| Ember | cut | lava, smoke and sparks |
-| Arctic | round | aurora and snow over a frozen lake |
-| de_dust | cut | dust, lamps and a bomb being defused |
-| Supersonic Dragons | cut | a synthwave grid and sonic booms |
-| Blade Rainner | round | rain and fog on a street at night |
-| Dragon Ball | round | the Kame House by day and by night, a turtle and a golden cloud that flies past |
-| Your wallpaper | round | takes its colors from any picture you choose |
+| Theme | Corners | Font | Animated scene |
+|---|---|---|---|
+| Space | round | Oxanium | ship's cabin, radar sweeps, a turning galaxy |
+| Neon Tokyo | cut | Tilt Neon | rain, steam and failing neon signs |
+| Matrix | square | VT323 | code rain that forms the dragon |
+| Ember | cut | New Rocker | lava, smoke and sparks |
+| Arctic | round | Comfortaa | aurora and snow over a frozen lake |
+| de_dust | cut | Black Ops One | dust, lamps and a bomb being defused |
+| Supersonic Dragons | cut | Racing Sans One | a synthwave grid and sonic booms |
+| Blade Rainner | round | Zen Dots | rain and fog on a street at night |
+| Dragon Ball | round | Bangers | the Kame House by day and by night, a turtle and a golden cloud that flies past |
+| Your wallpaper | round | Righteous | takes its colors from any picture you choose |
 
 <details>
 <summary>Screenshots of Matrix, de_dust, Blade Rainner, Arctic and Dragon Ball</summary>

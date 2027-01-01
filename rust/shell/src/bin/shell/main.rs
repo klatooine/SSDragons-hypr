@@ -356,9 +356,6 @@ fn prepare() -> Res<(Paths, Vec<Theme>, Look)> {
 }
 
 fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell::Error> {
-    macro_rules! fonts {
-        ($($f:literal),*) => { vec![$(include_bytes!(concat!("../../../../../fonts/", $f)).as_slice().into()),*] };
-    }
     let boot_fn = move || {
         let i = Shell {
             uses: read_uses(&paths),
@@ -420,7 +417,7 @@ fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell
         .subscription(watch)
         .style(|_, t| iced::theme::Style { background_color: Color::TRANSPARENT, text_color: t.palette().text })
         .settings(Settings {
-            fonts: fonts!("Nunito-600.ttf", "Nunito-700.ttf", "ChakraPetch-SemiBold.ttf", "ChakraPetch-Bold.ttf", "JetBrainsMono-500.ttf", "JetBrainsMono-700.ttf", "Bangers-Regular.ttf"),
+            fonts: shell::look::fonts(),
             antialiasing: true,
             layer_settings: LayerShellSettings {
                 anchor: Anchor::Top | Anchor::Left | Anchor::Right,

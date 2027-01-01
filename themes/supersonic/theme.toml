@@ -19,6 +19,7 @@ meters = "gradient"
 ui = "Chakra Petch"
 mono = "JetBrains Mono"
 size = 16
+display = { name = "Racing Sans One", size = 18 }   # the bar and the titles
 
 [motion]
 style = "fast"

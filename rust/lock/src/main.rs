@@ -98,7 +98,7 @@ fn main() -> ExitCode {
     let boot_fn = move || (lock.lock().ok().and_then(|mut c| c.take()).expect("it only starts once"), Task::none());
     let done = application(boot_fn, update, view)
         .subscription(subscription)
-        .settings(Settings { fonts: face::fonts(), antialiasing: true, ..Settings::default() })
+        .settings(Settings { fonts: shell::look::fonts(), antialiasing: true, ..Settings::default() })
         .run();
     match done {
         Ok(()) => ExitCode::SUCCESS,

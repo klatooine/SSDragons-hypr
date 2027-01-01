@@ -19,6 +19,7 @@ meters = "blocks"
 ui = "Chakra Petch"
 mono = "JetBrains Mono"
 size = 16
+display = { name = "Black Ops One", size = 17 }   # the bar and the titles
 
 [motion]
 style = "fast"
