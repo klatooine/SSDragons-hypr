@@ -24,6 +24,7 @@ What each part does, how to change it and what it does not cover. To install, se
 [mail and calendars](#mail-and-calendars) ·
 [weather](#weather) ·
 [WhatsApp and Telegram](#whatsapp-and-telegram) ·
+[web pages as applications](#web-pages-as-applications) ·
 [Claude](#claude) ·
 [printers](#printers) ·
 [Docker](#docker) ·
@@ -213,6 +214,26 @@ from your connection asks ipinfo.io, and only if you say yes; `install.sh --yes`
 
 `Super + G` opens WhatsApp in its own window, without a browser: [`system/webapp.py`](../system/webapp.py),
 with a session separate from Firefox. Links open in the browser. Telegram works the same way.
+
+## Web pages as applications
+
+Settings, Applications: type a name and an address, such as `music.apple.com`, and the page shows up among
+the applications. It opens with Firefox in its own window, without tabs, address bar or buttons. From a
+terminal: `drg app add "Apple Music" music.apple.com`; to open it, `drg app open apple-music`.
+
+- Each one has its own session, apart from your Firefox: you sign in once in each. Removing it deletes that
+  session.
+- `Ctrl + L` shows the address, to check where you are. A link that opens in another tab shows the tabs too
+  until you close it, and the windows that a page opens, such as those to sign in, show their address.
+- The extensions that drg puts in Firefox, uBlock Origin and Bitwarden, are there as well. They install the
+  first time it opens.
+- Updates leave them alone: they are in `~/.local/share/applications/drg-app-*.desktop` and
+  `~/.local/share/drg/web-apps`.
+
+What hides the browser is a style, [`system/web-app.css`](../system/web-app.css). Mozilla does not promise to
+keep supporting those, so a new Firefox may need changes in it.
+
+![Settings, Applications, with two web pages](../art/screenshots/web-apps.jpg)
 
 ## Claude
 

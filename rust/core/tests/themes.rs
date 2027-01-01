@@ -436,3 +436,30 @@ fn the_first_kame_house_gives_way_to_ours() {
     let files: Vec<_> = wallpapers::of(&find()).into_iter().map(|w| w.file).collect();
     assert_eq!(files, ["our-kame-house.jpg"]);
 }
+
+#[test]
+fn web_pages_as_applications() {
+    use drg_core::webapps::{self, Failed};
+    let d = tempfile::tempdir().unwrap();
+    let r = paths(d.path());
+    assert!(webapps::all(&r).is_empty());
+    // Nobody answers there, so it is left without an icon of its own.
+    let app = webapps::add(&r, "  My  Radio ", "http://127.0.0.1:9/a").unwrap();
+    assert_eq!((app.id.as_str(), app.name.as_str(), app.class().as_str()), ("my-radio", "My Radio", "drg-app-my-radio"));
+    assert_eq!(webapps::all(&r), std::slice::from_ref(&app));
+    let entry = r.data.join("applications/drg-app-my-radio.desktop");
+    let text = fs::read_to_string(&entry).unwrap();
+    assert!(text.contains("\nExec=drg app open my-radio\nIcon=web-browser\n"), "{text}");
+    assert!(matches!(webapps::add(&r, "my radio", "a.es"), Err(Failed::Taken)));
+    assert!(matches!(webapps::add(&r, "!!", "a.es"), Err(Failed::BadName)));
+    assert!(matches!(webapps::add(&r, "Other", "file:///etc"), Err(Failed::BadAddress)));
+    // It does not touch what is not its own.
+    fs::write(r.data.join("applications/drg-web-whatsapp.desktop"), "[Desktop Entry]\nName=WhatsApp\n").unwrap();
+    let session = r.data.join("drg/web-apps/my-radio/profile");
+    fs::create_dir_all(&session).unwrap();
+    // What a Firefox that broke leaves behind.
+    std::os::unix::fs::symlink("127.0.0.1:+999999999", session.join("lock")).unwrap();
+    webapps::remove(&r, &app).unwrap();
+    assert!(!entry.exists() && !session.exists() && webapps::all(&r).is_empty());
+    assert!(r.data.join("applications/drg-web-whatsapp.desktop").exists());
+}

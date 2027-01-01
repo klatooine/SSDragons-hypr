@@ -1,0 +1,23 @@
+/* What Firefox shows around the web pages of Settings, Applications: nothing. drg puts it in the
+   profile of each one. With Ctrl + L, or a second tab, the address and the tabs are there: a page
+   that leads elsewhere can be told from the real one. Windows that a page opens, such as those to
+   sign in, always show their address. */
+:root:not([popup-window]):not(:has(.tabbrowser-tab:nth-of-type(2))) {
+  /* Out of sight, but there: the questions about the camera and the like hang from it. */
+  #navigator-toolbox:not(:focus-within) {
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #navigator-toolbox:not(:focus-within) ~ #browser .browserContainer {
+    border-top: 0 !important;
+  }
+  /* Where a link leads, in the corner. */
+  #navigator-toolbox:not(:focus-within) ~ #browser #statuspanel {
+    display: none;
+  }
+}

@@ -27,6 +27,7 @@ pub mod system;
 pub mod theme;
 pub mod wallpapers;
 pub mod weather;
+pub mod webapps;
 
 use std::fmt;
 

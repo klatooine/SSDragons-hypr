@@ -17,7 +17,7 @@ use drg_core::{
     settings::{self, Prefs},
     system::{CpuMeter, Sensor, Watts},
     theme::{self, Theme},
-    wallpapers, weather,
+    wallpapers, weather, webapps,
 };
 
 const HELP: &str = "\
@@ -63,6 +63,9 @@ Other
                                   power, notices, music, clipboard or help
   drg system                      processor, graphics, memory, disk and watts
   drg calc <sum>
+  drg app                         the web pages that are applications
+  drg app add <name> <address>    makes one: drg app add Spotify open.spotify.com
+  drg app open|remove <which>     removing it forgets its session
   drg hello                       the greeting of the terminal
   drg check                       check themes and settings
   drg update                      update everything: system, applications and drg
@@ -253,6 +256,14 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
             boot::once(paths)?;
             apply(paths)?;
         }
+        ["app"] => {
+            for a in webapps::all(paths) {
+                println!("{:<20} {:<20} {}", a.id, a.name, a.address);
+            }
+        }
+        ["app", "add", name, address] => println!("{}", webapps::add(paths, name, address)?.id),
+        ["app", "open", which] => webapps::open(paths, &webapps::find(paths, which)?)?,
+        ["app", "remove", which] => webapps::remove(paths, &webapps::find(paths, which)?)?,
         ["panel", which] => tell("shell", which)?,
         ["install"] => {
             let e = Command::new("bash").arg(paths.repo.join("install.sh")).arg("--apps").exec();

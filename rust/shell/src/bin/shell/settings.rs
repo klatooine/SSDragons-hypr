@@ -2,6 +2,7 @@
 
 mod firewall;
 mod printers;
+mod webapps;
 
 use std::{
     collections::{BTreeSet, HashMap},
@@ -222,6 +223,7 @@ pub struct State {
     done: Option<PathBuf>,
     printers: printers::State,
     firewall: firewall::State,
+    webapps: webapps::State,
     /// The swipe that is open.
     swipe: Option<&'static str>,
     busy: bool,
@@ -238,6 +240,7 @@ impl State {
         (self.password, self.file, self.done) = (String::new(), None, None);
         self.printers.closed();
         self.firewall.closed();
+        self.webapps.closed();
         self.drafts.clear();
         self.swipe = None;
     }
@@ -283,6 +286,7 @@ pub enum Event {
     Password(String),
     Printers(printers::Event),
     Firewall(firewall::Event),
+    WebApps(webapps::Event),
     /// Opens the jobs of a swipe, or closes them.
     Swipe(&'static str),
     Load,
@@ -529,6 +533,7 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
         }
         Event::Printers(e) => return printers::update(&mut s.printers, e),
         Event::Firewall(e) => return firewall::update(&mut s.firewall, i.open.is_some(), e),
+        Event::WebApps(e) => return webapps::update(&mut s.webapps, &i.paths, e),
         Event::Swipe(name) => s.swipe = (s.swipe != Some(name)).then_some(name),
         Event::Password(p) => s.password = p.chars().take(256).collect(),
         Event::Load => {
@@ -562,6 +567,7 @@ pub fn look_for(section: Section) -> Task<Message> {
     match section {
         Section::Certificate => look_for_certificates(),
         Section::Firewall => firewall::look(),
+        Section::Apps => webapps::look(),
         _ => Task::none(),
     }
 }
@@ -608,6 +614,8 @@ pub fn view(i: &Shell) -> Piece<'_> {
         Section::Apps => column![
             title(i, t("Applications")),
             in_terminal(i, t("Install new applications"), t("Opens a terminal to choose which ones to install"), t("Choose"), crate::APPS),
+            rule(i),
+            webapps::view(i),
         ]
         .spacing(16)
         .into(),
