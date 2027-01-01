@@ -12,7 +12,7 @@ use std::{
 use drg_core::{
     Failure, Res,
     apply::{apply, load, run_quiet, tell},
-    boot, calc, camera, capture, equalizer::Equalizer, game, hello, i18n, night,
+    boot, calc, camera, capture, equalizer::Equalizer, gallery, game, hello, i18n, night,
     paths::{self, Paths},
     settings::{self, Prefs},
     shortcuts::{self, Action, Keys},
@@ -25,6 +25,10 @@ const HELP: &str = "\
 Look
   drg theme                       the themes there are
   drg theme <name>|next           change the theme
+  drg theme gallery               the ones made by other people, already reviewed
+  drg theme add <name>|<address>  installs one of them, or the one in that git repo
+  drg theme remove <name>         takes it out
+  drg theme update                brings them to the version reviewed last, as drg update does
   drg wallpaper                   the wallpapers of this theme
   drg wallpaper <file>|next       change the wallpaper
   drg wallpaper add <picture>...  add wallpapers to this theme
@@ -132,6 +136,43 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
                 println!("{} {:<12} {}", if t.id == current.id { "*" } else { " " }, t.id, t.title);
             }
         }
+        ["theme", "gallery"] => {
+            let (all, failures) = gallery::all(paths);
+            for e in &all {
+                println!("{:<20} {} ({}, {})", e.id, e.about, e.author, e.license);
+            }
+            if all.is_empty() {
+                println!("There are none yet.");
+            }
+            failures.iter().for_each(|f| eprintln!("{f}"));
+        }
+        // For the website and for whoever reviews them: gallery/README.md.
+        ["theme", "gallery", "export", folder, only @ ..] => println!("{} themes", gallery::export(paths, Path::new(folder), only)?),
+        ["theme", "add", what] => {
+            let a = gallery::add(paths, what)?;
+            println!("{} is installed. To use it: drg theme {}", a.title, a.id);
+            if !a.reviewed {
+                println!("It is not in the gallery: nobody has reviewed it. Its version is {}.", a.commit);
+            }
+            // Settings lists it and, if it was already in use, it shows.
+            if Prefs::load(paths)?.theme == a.id {
+                apply(paths)?;
+            } else {
+                let _ = tell("shell", "reload");
+            }
+        }
+        ["theme", "remove", id] => {
+            gallery::remove(paths, id)?;
+            let _ = tell("shell", "reload");
+        }
+        ["theme", "update"] => {
+            let told = gallery::update(paths)?;
+            if !told.is_empty() {
+                println!("{}", told.join("\n"));
+                apply(paths)?;
+            }
+        }
+        ["theme", "add" | "remove"] => return Err("Which theme?".into()),
         ["theme", which] => {
             let (themes, current, _) = load(paths)?;
             let new = if *which == "next" {

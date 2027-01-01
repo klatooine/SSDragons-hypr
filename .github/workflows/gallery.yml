@@ -1,0 +1,25 @@
+# The themes of other people: gallery/README.md. Every week too, for the repos that disappear.
+name: gallery
+on:
+  pull_request:
+    paths: [gallery/**, rust/core/src/gallery.rs, .github/workflows/gallery.yml]
+  schedule:
+    - cron: "43 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  themes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
+      - run: cargo run -p drg --locked -- theme gallery export "$RUNNER_TEMP/gallery"
+        working-directory: rust
+        env:
+          DRG_REPO: ${{ github.workspace }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gallery
+          path: ${{ runner.temp }}/gallery

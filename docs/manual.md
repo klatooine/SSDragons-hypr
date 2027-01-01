@@ -132,6 +132,18 @@ back. If a theme drops one, only the copy drg gave you is removed.
 Your own themes go in `~/.local/share/drg/themes/<name>`, with a name that drg does not use. `drg check` says what is wrong with a theme. The options are explained in
 [Space's `theme.toml`](../themes/space/theme.toml).
 
+### Themes of other people
+
+`drg theme gallery` lists the reviewed ones and `drg theme add <name>` installs one, which then shows up in
+Settings, Themes. It stays out of the random rotation until you tick it. `drg theme remove <name>` takes it out with
+its wallpapers, except the ones you added or changed.
+
+`drg update` brings them to the last version reviewed. With the address of a git repo instead of a name,
+`drg theme add` installs a theme that nobody has reviewed; to update it, add it again.
+
+They have no animated scene of their own: drg moves the wallpaper slowly instead. The login screen cannot read
+your folder, so with one of these themes it shows Space. [How to send yours](../gallery/README.md#sending-yours).
+
 ## Night light
 
 Off, on, or from dusk to dawn using the sun of the weather city; without a city, from 20:00 to 7:00.
