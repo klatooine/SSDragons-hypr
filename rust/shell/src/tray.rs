@@ -17,6 +17,8 @@ use zbus::{
     zvariant::{OwnedValue, Structure, Value},
 };
 
+use crate::bus;
+
 const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 const ITEM: &str = "org.kde.StatusNotifierItem";
 const LIMIT: usize = 24;
@@ -243,13 +245,15 @@ async fn serve(mut tx: mpsc::Sender<Update>) -> zbus::Result<()> {
     // Three connections, because a full queue of signals stops all of its own: while an icon
     // does not answer, the others still sign up and are still heard. Thunderbird waits a second
     // to sign up and then gives up for good.
-    let desk = connection::Builder::session()?.name(WATCHER)?.serve_at("/StatusNotifierWatcher", Watcher { tx: new_tx, list: Vec::new() })?.build().await?;
+    let desk = connection::Builder::session()?.serve_at("/StatusNotifierWatcher", Watcher { tx: new_tx, list: Vec::new() })?.build().await?;
     let ears = Connection::session().await?;
     let c = connection::Builder::session()?.method_timeout(Duration::from_secs(3)).build().await?;
     let watcher = desk.object_server().interface::<_, Watcher>("/StatusNotifierWatcher").await?;
     let rule = MatchRule::builder().msg_type(Type::Signal).interface(ITEM)?.build();
     let changes = MessageStream::for_match_rule(rule, &ears, Some(64)).await?;
     let deaths = fdo::DBusProxy::new(&ears).await?.receive_name_owner_changed().await?;
+    // The last thing: whoever is waiting for a tray signs up as soon as the name appears.
+    bus::own(&desk, WATCHER).await?;
     let _ = Watcher::status_notifier_host_registered(watcher.signal_emitter()).await;
     let _ = tx.send(Update::Ready(emit)).await;
 

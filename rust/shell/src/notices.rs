@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use iced::futures::{SinkExt, Stream, StreamExt, channel::mpsc};
 use zbus::{connection, interface, object_server::SignalEmitter, zvariant::Value};
 
+use crate::bus;
+
 const OBJECT_PATH: &str = "/org/freedesktop/Notifications";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,7 +140,8 @@ impl Server {
 async fn serve(mut tx: mpsc::Sender<Update>) -> zbus::Result<()> {
     let (emit, mut incoming) = mpsc::channel(16);
     let server = Server { tx: tx.clone(), last: 0 };
-    let c = connection::Builder::session()?.name("org.freedesktop.Notifications")?.serve_at(OBJECT_PATH, server)?.build().await?;
+    let c = connection::Builder::session()?.serve_at(OBJECT_PATH, server)?.build().await?;
+    bus::own(&c, "org.freedesktop.Notifications").await?;
     let emitter = c.object_server().interface::<_, Server>(OBJECT_PATH).await?;
     let _ = tx.send(Update::Ready(emit)).await;
     while let Some(r) = incoming.next().await {

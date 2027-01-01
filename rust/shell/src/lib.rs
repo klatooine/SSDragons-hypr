@@ -14,6 +14,7 @@ pub mod feeds;
 pub mod firewall;
 pub mod devices;
 pub mod bluetooth;
+mod bus;
 pub mod netbird;
 pub mod power;
 pub mod wifi;
