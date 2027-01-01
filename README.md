@@ -26,7 +26,11 @@ screen and animated wallpapers are written in Rust, on iced and wgpu. It does no
 | ![Overview of all the workspaces](art/screenshots/workspaces.jpg) | ![Lock screen in Neon Tokyo](art/screenshots/lock.jpg) |
 | Workspace overview | Lock screen |
 
-The screenshots come from a test session, with made-up networks, mail and events.
+![The Apple Music player in Neon Tokyo, Dragon Ball and Matrix](art/screenshots/music.jpg)
+
+The Apple Music player, in three themes.
+
+The screenshots come from a test session, with made-up networks, mail, events and songs.
 
 ## Install
 
@@ -122,6 +126,7 @@ To make one, copy a folder of [`themes`](themes) to `~/.local/share/drg/themes/<
 | `Super + Enter` | terminal |
 | `Super + Shift + Enter` | drop-down terminal |
 | `Super + B` / `F` / `E` | browser, files, mail |
+| `Super + M` | [Apple Music](docs/manual.md#apple-music); again to hide it, and the music goes on |
 | `Super + V` | sound output, input and equalizer |
 | `Super + Shift + S` | capture an area and draw on it |
 | `Super + Shift + R` | record the screen; again to stop |
@@ -143,6 +148,7 @@ About 17,000 lines of Rust, with `unsafe_code = "forbid"` in the workspace.
 |---|---|---|---|
 | `drg-shell` | bar, panels, notifications, tray | wlr-layer-shell | Hyprland over its socket; NetworkManager, BlueZ and power-profiles-daemon over D-Bus |
 | `drg-scene` | animated wallpaper and screensaver, 30 fps | wlr-layer-shell | wgpu |
+| `drg-music` | the Apple Music player | xdg-shell | a hidden web engine with Apple's page; MPRIS over D-Bus |
 | `drg-lock` | lock screen | ext-session-lock | PAM |
 | `drg-greeter` | login screen | wlr-layer-shell | greetd |
 | `drg` | nothing, it is the command | | the others, over a socket |

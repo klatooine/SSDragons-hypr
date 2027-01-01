@@ -23,6 +23,7 @@ What each part does, how to change it and what it does not cover. To install, se
 [files](#files) ·
 [mail and calendars](#mail-and-calendars) ·
 [weather](#weather) ·
+[Apple Music](#apple-music) ·
 [WhatsApp and Telegram](#whatsapp-and-telegram) ·
 [Claude](#claude) ·
 [printers](#printers) ·
@@ -170,7 +171,7 @@ uninstalls it, after asking; its files and settings stay. Anything installed ano
 
 | | |
 |---|---|
-| Ticked | Claude, Firefox, uBlock Origin, Thunderbird, Bitwarden, Nextcloud, Pika Backup, ONLYOFFICE, Discord, Loupe, firewall, printers, Docker, NetBird, QIDI Studio, Steam, CachyOS gaming packages, [ssct](https://github.com/klatooine/ssct) (SteelSeries headsets), WhatsApp |
+| Ticked | Claude, Firefox, uBlock Origin, Thunderbird, Bitwarden, Nextcloud, Pika Backup, ONLYOFFICE, Discord, Apple Music, Loupe, firewall, printers, Docker, NetBird, QIDI Studio, Steam, CachyOS gaming packages, [ssct](https://github.com/klatooine/ssct) (SteelSeries headsets), WhatsApp |
 | Not ticked | VLC, Papers, LibreOffice, AutoFirma, [th-linux-lcd](https://github.com/klatooine/th-linux-lcd) (Thermaltake screen; ticked if there is one), Telegram, YouTube, Gmail, Google Calendar |
 | Terminal tools | vim, GitHub CLI, base-devel, openssh, ripgrep, fd, fzf, btop, unzip, man-db; all ticked |
 
@@ -208,6 +209,37 @@ time Thunderbird starts. The events are as recent as the last time Thunderbird w
 
 From [Open-Meteo](https://open-meteo.com), which receives only the coordinates of the city. Finding the city
 from your connection asks ipinfo.io, and only if you say yes; `install.sh --yes` counts as a yes.
+
+## Apple Music
+
+![The player in Neon Tokyo, Dragon Ball and Matrix](../art/screenshots/music.jpg)
+
+`Super + M` opens a player like those of the nineties, in the colors and the corners of the theme. The same
+keys hide it, and the music goes on. Closing it, with its cross or `Super + Q`, stops the music.
+
+It needs a subscription to Apple Music. The first time, `Sign in` opens Apple's own page; drg does not see
+the password. The button `Apple's page` opens it again for anything the player does not have, such as the
+lyrics or signing out.
+
+| | |
+|---|---|
+| `Z` `X` `C` `V` `B` | previous, play, pause, stop, next |
+| `Space` | pause and go on |
+| `←` `→` | five seconds back or forward |
+| `↑` `↓` `Enter` | choose in the list and play it; with the mouse, two clicks |
+| `Ctrl + F` | search all of Apple Music |
+| `S` `R` `+` `-` | shuffle, repeat, volume |
+| `Esc` | hide it |
+
+`EQ` and `PL` fold those two pieces. The equalizer is the one of the [sound panel](#sound), so it changes
+everything that sounds. Clicking the time shows what is left. The media keys and the sound panel control it
+too.
+
+Apple protects its songs with Widevine, which only works inside a web engine. So the window is ours
+(`drg-music`, in Rust), and what sounds is Apple's page, out of sight, in the same web engine as WhatsApp
+([`system/music.py`](../system/music.py)). The installer takes Widevine from the AUR (`chromium-widevine`);
+if that one is missing, the copy that Firefox downloads is used. If Apple changes its page, the player may
+stop working until drg follows.
 
 ## WhatsApp and Telegram
 
@@ -362,10 +394,11 @@ vulnerabilities once a week:
 tests/installer.sh
 ```
 
-These two are run by hand, from the root of the repo:
+These are run by hand, from the root of the repo:
 
 ```sh
 xvfb-run tests/webapp.py    # permissions of WhatsApp and Telegram; needs PyQt6-WebEngine
+xvfb-run tests/music.py     # what makes Apple Music sound, with a page made up; the same
 python3 tests/fixed.py .    # fixed monitors, in a hidden Hyprland; from a running drg session
 ```
 

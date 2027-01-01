@@ -95,6 +95,7 @@ bind("SUPER + E", mail.show, "Open|Thunderbird|Super + E")
 bind("SUPER + D", run("discord"), "Open|Discord|Super + D")
 bind("SUPER + C", run("claude-desktop"), "Open|Claude|Super + C")
 bind("SUPER + G", run("drg-web whatsapp"), "Open|WhatsApp|Super + G")
+bind("SUPER + M", run("drg-music"), "Open|Apple Music|Super + M")
 bind("SUPER + SHIFT + M", panel("system"), "Open|What the computer is doing|Super + Shift + M")
 
 -- ── System ────────────────────────────────────────────────────────────────

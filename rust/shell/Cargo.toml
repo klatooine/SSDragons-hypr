@@ -15,6 +15,10 @@ path = "src/bin/scene.rs"
 name = "drg-shell"
 path = "src/bin/shell/main.rs"
 
+[[bin]]
+name = "drg-music"
+path = "src/bin/music/main.rs"
+
 [dependencies]
 drg_core = { path = "../core" }
 scenes = { path = "../scenes" }

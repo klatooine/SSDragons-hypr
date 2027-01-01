@@ -20,6 +20,7 @@ local floating = {
   "^(hyprland-share-picker)$",
   "^(org\\.gnome\\.Calculator|swappy)$",
   "^(org\\.gnome\\.FileRoller)$",
+  "^(drg-music|drg-music-web)$",
 }
 for i, class in ipairs(floating) do
   hl.window_rule({ name = "floating-" .. i, match = { class = class }, float = true, center = true })
@@ -43,6 +44,9 @@ hl.window_rule({
   size = "480 270",
   move = "monitor_w-window_w-24 monitor_h-window_h-24",
 })
+
+-- The music player has its own border and its own corners, and the blur would fill them.
+hl.window_rule({ name = "music", match = { class = "^(drg-music)$" }, border_size = 0, rounding = 0, no_shadow = true, no_blur = true })
 
 -- Drop-down terminal: it lives in its own hidden workspace and opens the first time.
 hl.workspace_rule({

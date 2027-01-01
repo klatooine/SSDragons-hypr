@@ -60,6 +60,11 @@ impl Look {
         Self { theme, settings, ui, display }
     }
 
+    /// The name of the font whose letters are all as wide.
+    pub fn mono(&self) -> &'static str {
+        intern(&self.theme.fonts.mono)
+    }
+
     /// A panel color with the chosen transparency.
     pub fn translucent(&self, c: theme::Color) -> Color {
         color(c).scale_alpha(1.0 - f32::from(self.settings.transparency) / 100.0)
@@ -91,7 +96,7 @@ impl Look {
         Text::new(t).size(size * f32::from(f.size) / 16.0).font(font).color(color(c)).wrapping(text::Wrapping::None)
     }
 
-    pub(crate) fn path(&self, r: Rectangle, f: Shape) -> Path {
+    pub fn path(&self, r: Rectangle, f: Shape) -> Path {
         path(self.theme.windows.corners, r, f)
     }
 

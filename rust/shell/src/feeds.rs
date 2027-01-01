@@ -38,7 +38,7 @@ use crate::{
 
 /// A thread whose findings reach the shell. If the shell closes, sending fails
 /// and the thread ends.
-pub(crate) fn worker<T: Send + 'static, F: FnOnce(&mut dyn FnMut(T) -> bool) + Send + 'static>(name: &'static str, job: F) -> impl Stream<Item = T> + use<T, F> {
+pub fn worker<T: Send + 'static, F: FnOnce(&mut dyn FnMut(T) -> bool) + Send + 'static>(name: &'static str, job: F) -> impl Stream<Item = T> + use<T, F> {
     iced::stream::channel(32, async move |mut tx: Sender<T>| {
         let _ = thread::Builder::new().name(name.to_owned()).spawn(move || job(&mut |t| block_on(tx.send(t)).is_ok()));
     })

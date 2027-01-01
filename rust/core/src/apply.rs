@@ -69,7 +69,7 @@ pub fn apply(paths: &Paths) -> Res<()> {
         eprintln!("{e}");
     }
     run_quiet("pkill", &["-USR1", "-x", "kitty"]);
-    for who in ["shell", "wallpaper"] {
+    for who in ["shell", "wallpaper", "music"] {
         let _ = tell(who, "reload");
     }
     Ok(())
@@ -84,7 +84,7 @@ pub fn wallpaper(paths: &Paths) -> Res<()> {
     }
     generate::wallpaper(paths, wallpapers::current(&t, &a).as_ref())?;
     follow_at_login(paths);
-    for who in ["shell", "wallpaper"] {
+    for who in ["shell", "wallpaper", "music"] {
         let _ = tell(who, "reload");
     }
     Ok(())
