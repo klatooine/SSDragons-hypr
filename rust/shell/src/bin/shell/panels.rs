@@ -7,7 +7,6 @@ use iced::{
     widget::{Space, column, container, image, row, scrollable, svg, text_input},
 };
 use drg_core::{
-    calc,
     equalizer::{BANDS, Equalizer, MOST},
     i18n::{self, t, tf, tr},
     system::Watts,
@@ -16,6 +15,7 @@ use jiff::civil::Date;
 use shell::{
     apps::{App, plain_text},
     clips::Clip,
+    files,
     feeds::{INPUT, Level, OUTPUT},
     icons::{self as ico, icon},
     look::{CONTROL, SMALL, Shape, color},
@@ -24,7 +24,7 @@ use shell::{
     notices::Notice,
 };
 
-use crate::{Message, Panel, Piece, Shell, Shows, found, kept::Quiet};
+use crate::{Message, Panel, Piece, Row, Shell, Shows, kept::Quiet};
 
 pub fn view(i: &Shell, panel: Panel) -> Piece<'_> {
     // These two take the whole screen.
@@ -119,24 +119,46 @@ pub fn app_icon<'a>(i: &Shell, a: &App, size: f32) -> Piece<'a> {
 
 fn launcher(i: &Shell) -> Piece<'_> {
     let (e, c) = (&i.e, &i.e.theme.colors);
-    let result = calc::solve(&i.q, i18n::decimal_comma());
-    let field = field(i, t("Search or calculate"));
-    let mut all = column![field].spacing(10).padding(14);
-    if let Some(r) = &result {
-        let r = row![e.label(r.clone(), 44.0, c.accent, true), gap(), e.label(t("Enter to copy"), 16.0, c.muted, false)].align_y(Center).padding([4, 22]);
-        all = all.push(r);
-    }
+    let mut all = column![field(i, t("Search apps and files, or calculate"))].spacing(10).padding(14);
     let mut list = column![].spacing(2);
-    let hits = found(i);
-    if hits.is_empty() && result.is_none() && !i.apps.is_empty() {
+    let rows = crate::rows(i);
+    // The files take a moment longer than the rest.
+    let looked = i.files.0 == i.q || !files::is_enough(&i.q);
+    if rows.is_empty() && looked && !i.apps.is_empty() {
         list = list.push(container(e.label(t("Nothing by that name. Try \"15 in to cm\" or \"20% of 350\"."), 16.0, c.muted, false)).padding([14, 22]));
     }
-    for (n, a) in hits.into_iter().enumerate() {
-        let checked = n == i.chosen && result.is_none();
-        let cells = container(row![app_icon(i, a, 30.0), e.label(a.name.clone(), 18.0, c.text, true)].spacing(14).align_y(Center)).padding([0, 18]).width(Length::Fill).center_y(50);
-        list = list.push(e.piece(CONTROL).fill(if checked { color(c.raised) } else { Color::TRANSPARENT }).hover(color(c.raised)).on_press(Message::Launch(a.clone())).around(cells));
+    let mut has_files = false;
+    for (n, r) in rows.into_iter().enumerate() {
+        let checked = n == i.chosen;
+        let back = if checked { color(c.raised) } else { Color::TRANSPARENT };
+        let line = |inner| container(inner).padding([0, 18]).width(Length::Fill).center_y(50).clip(true);
+        let piece = e.piece(CONTROL).fill(back).hover(color(c.raised));
+        match r {
+            Row::Sum(r) => {
+                let hint = e.label(if checked { t("Enter to copy") } else { "" }, 16.0, c.muted, false);
+                all = all.push(row![e.label(r, 44.0, c.accent, true), gap(), hint].align_y(Center).padding([4, 22]));
+            }
+            Row::App(a) => {
+                let inner = row![app_icon(i, &a, 30.0), e.label(a.name.clone(), 18.0, c.text, true)].spacing(14).align_y(Center);
+                list = list.push(piece.on_press(Message::Launch(a)).around(line(inner)));
+            }
+            Row::File(f) => {
+                if !std::mem::replace(&mut has_files, true) {
+                    list = list.push(container(e.label(t("Files and folders"), 14.0, c.accent, true)).padding(Padding { top: 8.0, bottom: 4.0, left: 18.0, right: 18.0 }));
+                }
+                let drawing = container(icon(if f.folder { ico::FOLDER } else { ico::PAGE }, 22.0, color(c.accent))).center_x(30);
+                let one_line = iced::widget::text::Wrapping::None;
+                let words = column![e.label(f.name.clone(), 16.0, c.text, true).wrapping(one_line), e.label(f.place.clone(), 13.0, c.muted, false).wrapping(one_line)].spacing(1);
+                let inner = row![drawing, words].spacing(14).align_y(Center);
+                list = list.push(piece.on_press(Message::OpenFile(f.clone())).other(Message::ShowFile(f)).around(line(inner)));
+            }
+        }
     }
-    all.push(list).into()
+    all = all.push(list);
+    if has_files {
+        all = all.push(container(e.label(t("Right click shows a file in its folder"), 14.0, c.muted, false)).padding([0, 18]));
+    }
+    all.into()
 }
 
 /// 0 is Monday.

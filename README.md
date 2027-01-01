@@ -117,7 +117,7 @@ To make one, copy a folder of [`themes`](themes) to `~/.local/share/drg/themes/<
 
 | Keys | |
 |---|---|
-| `Super + Space` | launcher and calculator |
+| `Super + Space` | launcher: applications, [files](docs/manual.md#launcher) and sums |
 | `Super + A` | all the applications |
 | `Super + W` | all the workspaces |
 | `Super + Enter` | terminal |
