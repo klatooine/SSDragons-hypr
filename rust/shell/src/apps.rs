@@ -12,6 +12,8 @@ use drg_core::{Failure, Res, i18n};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct App {
+    /// The name of its `.desktop` file.
+    pub file: String,
     pub name: String,
     command: Vec<String>,
     in_terminal: bool,
@@ -66,7 +68,7 @@ fn split_exec(line: &str) -> Option<Vec<String>> {
     (!quoted && !v.is_empty()).then_some(v)
 }
 
-fn parse(text: &str, language: &str) -> Option<App> {
+fn parse(file: &str, text: &str, language: &str) -> Option<App> {
     let own = |key: &str| format!("{key}[{language}]");
     let (own_name, own_generic, own_keywords) = (own("Name"), own("GenericName"), own("Keywords"));
     let (mut name, mut local_name) = ("", "");
@@ -96,7 +98,7 @@ fn parse(text: &str, language: &str) -> Option<App> {
         }
     }
     let name = if local_name.is_empty() { name } else { local_name }.to_owned();
-    (!name.is_empty()).then_some(App { keywords: plain_text(&words.join(" ")), name, command: command?, in_terminal, icon: find_icon(icon) })
+    (!name.is_empty()).then_some(App { file: file.to_owned(), keywords: plain_text(&words.join(" ")), name, command: command?, in_terminal, icon: find_icon(icon) })
 }
 
 /// Papirus first, so that they all look alike; then whatever the app brings.
@@ -134,7 +136,7 @@ pub fn all() -> Vec<App> {
         for e in fs::read_dir(dir).into_iter().flatten().flatten() {
             // An app of yours with the same file name replaces the system one.
             if e.path().extension().is_some_and(|x| x == "desktop") && seen.insert(e.file_name()) {
-                apps.extend(fs::read_to_string(e.path()).ok().and_then(|t| parse(&t, &language)));
+                apps.extend(fs::read_to_string(e.path()).ok().and_then(|t| parse(&e.file_name().to_string_lossy(), &t, &language)));
             }
         }
     }
@@ -206,12 +208,12 @@ mod tests {
     #[test]
     fn entries() {
         let music = "[Desktop Entry]\nType=Application\nName=Music\nName[es]=Música\nExec=radio %U\nKeywords[es]=lofi;canción;\n[Desktop Action x]\nName=Other\nExec=other\n";
-        assert_eq!(parse(music, "en").unwrap().name, "Music");
-        let a = parse(music, "es").unwrap();
+        assert_eq!(parse("m.desktop", music, "en").unwrap().name, "Music");
+        let a = parse("m.desktop", music, "es").unwrap();
         assert_eq!((a.name.as_str(), a.command.as_slice()), ("Música", ["radio".to_owned()].as_slice()));
-        assert!(parse("[Desktop Entry]\nName=X\nExec=x\nNoDisplay=true\n", "en").is_none());
-        assert!(parse("[Desktop Entry]\nName=X\nExec=x\nOnlyShowIn=KDE;\n", "en").is_none());
-        let other = parse("[Desktop Entry]\nName=Muelle\nExec=m\n", "es").unwrap();
+        assert!(parse("m.desktop", "[Desktop Entry]\nName=X\nExec=x\nNoDisplay=true\n", "en").is_none());
+        assert!(parse("m.desktop", "[Desktop Entry]\nName=X\nExec=x\nOnlyShowIn=KDE;\n", "en").is_none());
+        let other = parse("m.desktop", "[Desktop Entry]\nName=Muelle\nExec=m\n", "es").unwrap();
         let apps = [a, other];
         let names = |q: &str| find(&apps, q, |n| u32::from(n == "Muelle")).iter().map(|a| a.name.clone()).collect::<Vec<_>>();
         assert_eq!(names("musi"), ["Música"]);

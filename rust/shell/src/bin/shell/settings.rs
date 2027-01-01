@@ -423,6 +423,8 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
             s.section = section;
             match section {
                 Section::Themes => return crate::thumbnails(i),
+                // One may have just been added, as a web page for example.
+                Section::Shortcuts => return crate::look_for_apps(i.app_photos.clone()),
                 _ => return look_for(section),
             }
         }

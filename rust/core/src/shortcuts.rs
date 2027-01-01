@@ -34,6 +34,10 @@ const KEYS: [(&str, &str); 24] = [
     ("]", "bracketright"),
 ];
 
+/// Before the file of an application, `app:org.gimp.GIMP.desktop`, in the names of the
+/// shortcuts that were added to open one.
+const APP: &str = "app:";
+
 /// What is pressed for a shortcut. It is written `Super + Ctrl + Alt + Shift + M`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Keys {
@@ -120,6 +124,16 @@ pub struct Action {
 }
 
 impl Action {
+    /// The one that opens an application, by its `.desktop` file.
+    pub fn app(file: &str, name: &str) -> Self {
+        Self { group: "Applications".into(), what: name.to_owned(), keys: String::new(), name: Some(format!("{APP}{file}")) }
+    }
+
+    /// The file of the application that it opens.
+    pub fn file(&self) -> Option<&str> {
+        self.name.as_deref().and_then(file_of)
+    }
+
     /// The keys it has if nobody says.
     pub fn usual(&self) -> Option<Keys> {
         self.name.as_ref().and_then(|_| Keys::parse(&self.keys))
@@ -129,6 +143,11 @@ impl Action {
     pub fn shown(&self, chosen: &BTreeMap<String, String>) -> Option<String> {
         if self.name.is_none() { Some(tr(&self.keys)) } else { keys_of(self, chosen).map(|k| k.shown()) }
     }
+}
+
+/// The file of the application that a shortcut opens, by the name of the shortcut.
+pub fn file_of(name: &str) -> Option<&str> {
+    name.strip_prefix(APP)
 }
 
 /// They carry their description as "Group|What it does|Keys|name".
@@ -150,6 +169,13 @@ pub fn read(lua: &str) -> Vec<Action> {
 pub fn all(paths: &Paths) -> Res<Vec<Action>> {
     let file = paths.repo.join("hypr/shortcuts.lua");
     at(&file, fs::read_to_string(&file)).map(|t| read(&t))
+}
+
+/// The ones added for applications. `name_of` says how the one of a file is called; if it is
+/// no longer installed, it goes by its file.
+pub fn of_apps(chosen: &BTreeMap<String, String>, name_of: impl Fn(&str) -> Option<String>) -> Vec<Action> {
+    let files = chosen.keys().filter_map(|n| n.strip_prefix(APP));
+    files.map(|f| Action::app(f, &name_of(f).unwrap_or_else(|| f.trim_end_matches(".desktop").to_owned()))).collect()
 }
 
 /// The keys of an action that can be changed. What was chosen wins over the usual ones of
@@ -246,5 +272,19 @@ mod tests {
         // None, and one that an update dropped.
         let chosen = save(&chosen, vec![("mail".into(), Some(String::new())), ("gone".into(), Some("Super + D".into()))]);
         assert_eq!((now(&chosen, "mail"), now(&chosen, "discord")), (None, None));
+    }
+
+    #[test]
+    fn applications_have_them_too() {
+        let (file, keys) = ("org.gimp.GIMP.desktop", Keys::parse("Super + F").unwrap());
+        let chosen = save(&BTreeMap::new(), give(&read(LUA), &BTreeMap::new(), "app:org.gimp.GIMP.desktop", &keys));
+        let apps = of_apps(&chosen, |f| (f == file).then(|| "GIMP".to_owned()));
+        assert_eq!((apps.len(), apps[0].what.as_str(), apps[0].file()), (1, "GIMP", Some(file)));
+        let all = [read(LUA), apps].concat();
+        assert_eq!(owner(&all, &chosen, &keys).unwrap().what, "GIMP");
+        // Another takes them, and nothing is left of it.
+        let chosen = save(&chosen, give(&all, &chosen, "files", &keys));
+        assert!(chosen.is_empty(), "{chosen:?}");
+        assert_eq!(of_apps(&BTreeMap::from([("app:gone.desktop".into(), "Super + I".into())]), |_| None)[0].what, "gone");
     }
 }

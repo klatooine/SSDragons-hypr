@@ -194,7 +194,7 @@ pub fn from_socket(who: &'static str) -> impl Stream<Item = String> {
         for s in incoming.incoming().flatten() {
             let _ = s.set_read_timeout(Some(Duration::from_millis(500)));
             let mut line = String::new();
-            if BufReader::new(s.take(64)).read_line(&mut line).is_ok() && !line.trim().is_empty() && !emit(line.trim().to_owned()) {
+            if BufReader::new(s.take(300)).read_line(&mut line).is_ok() && !line.trim().is_empty() && !emit(line.trim().to_owned()) {
                 return;
             }
         }

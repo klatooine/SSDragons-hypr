@@ -89,13 +89,17 @@ the ones it came with.
 
 ![Settings, Shortcuts, asking about keys that are taken](../art/screenshots/shortcuts.jpg)
 
+**New shortcut for an application**, at the top, works with any in the menu: search for it, choose it
+and press its keys.
+
 The numbers, the arrows, the comma, the period, Print, the mouse and the media keys always do the same.
 
 The changes are in `~/.config/drg/settings.toml`, which updates do not touch. If an update brings a new
 shortcut with keys that you gave to another, yours stays and the new one comes without keys.
 
 `drg shortcut` lists the names, `drg shortcut browser super+i` changes one, and `none` or `default` in place
-of the keys leaves it without them or as it came. The rest of this manual gives the keys they come with.
+of the keys leaves it without them or as it came. `drg shortcut app:org.gimp.GIMP.desktop super+i` adds one for an
+application, by its `.desktop` file. The rest of this manual gives the keys they come with.
 
 ## Monitors
 

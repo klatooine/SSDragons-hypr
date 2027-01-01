@@ -45,5 +45,9 @@ check("swapped", is(b, "SUPER + F", "browser") and is(b, "SUPER + B", "files"))
 b = load_with({ browser = "", gone = "SUPER + I" })
 check("none, and one that no longer exists", not b["SUPER + B"] and not b["SUPER + I"] and is(b, "SUPER + F", "files"))
 
+b = load_with({ ["app:org.gimp.GIMP.desktop"] = "SUPER + F", ["app:x.desktop"] = "SUPER + M" })
+check("applications, also with the usual keys of another", b["SUPER + M"] == "-" and b["SUPER + F"] == "-")
+
+b = load_with({ browser = "", gone = "SUPER + I" })
 local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
 check("the rest stay", count(b) == count(usual) - 1)
