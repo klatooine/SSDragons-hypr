@@ -72,7 +72,7 @@ HOOK = r"""
         track: item ? {
           ...about(item), length: length(), id: String(item.id ?? ""), album: text(a.albumName),
           art: text(a.artwork?.url).replace("{w}", "512").replace("{h}", "512"),
-          preview: !!(mk.previewOnly || item.isPreview),
+          preview: !!mk.previewOnly || !mk.isAuthorized,
         } : null,
       });
     },
@@ -204,6 +204,7 @@ def prepare() -> None:
 
 prepare()
 try:
+    from PyQt6 import sip
     from PyQt6.QtCore import QSocketNotifier, QTimer, QUrl
     from PyQt6.QtGui import QDesktopServices, QIcon, QKeySequence, QShortcut
     from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript, QWebEngineSettings
@@ -363,8 +364,9 @@ def main() -> int:
     orders = Orders(view)  # noqa: F841
     app.exec()
     sys.stdout.flush()
-    # Taking the web engine apart in order is slow, and its cookies are already on disk.
-    view.setPage(None)
+    # The page before its profile, which then writes the session down.
+    sip.delete(view.page())
+    sip.delete(view.profile)
     return 0
 
 
