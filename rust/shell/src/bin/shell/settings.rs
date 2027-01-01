@@ -3,6 +3,7 @@
 mod firewall;
 mod printers;
 mod shortcuts;
+mod startup;
 mod webapps;
 
 use std::{
@@ -52,6 +53,7 @@ const PLAN: f32 = 250.0;
 pub enum Section {
     #[default]
     Themes,
+    Startup,
     Screen,
     Animations,
     Keyboard,
@@ -69,11 +71,12 @@ pub enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 15] = [Self::Themes, Self::Screen, Self::Animations, Self::Keyboard, Self::Shortcuts, Self::Touchpad, Self::Printers, Self::Language, Self::Time, Self::Weather, Self::Privacy, Self::Firewall, Self::Certificate, Self::Apps, Self::Updates];
+    const ALL: [Self; 16] = [Self::Themes, Self::Startup, Self::Screen, Self::Animations, Self::Keyboard, Self::Shortcuts, Self::Touchpad, Self::Printers, Self::Language, Self::Time, Self::Weather, Self::Privacy, Self::Firewall, Self::Certificate, Self::Apps, Self::Updates];
 
     pub fn of(name: &str) -> Option<Self> {
         Some(match name {
             "themes" => Self::Themes,
+            "startup" => Self::Startup,
             "screen" => Self::Screen,
             "animations" => Self::Animations,
             "keyboard" => Self::Keyboard,
@@ -95,6 +98,7 @@ impl Section {
     fn name(self) -> (&'static str, &'static [u8]) {
         match self {
             Self::Themes => (t("Themes"), ico::THEME),
+            Self::Startup => (t("Startup"), ico::POWER),
             Self::Screen => (t("Screen"), ico::SCREEN),
             Self::Animations => (t("Animations"), ico::MOTION),
             Self::Keyboard => (t("Keys and mouse"), ico::KEYBOARD),
@@ -229,6 +233,7 @@ pub struct State {
     pub keys: shortcuts::State,
     firewall: firewall::State,
     webapps: webapps::State,
+    startup: startup::State,
     /// The swipe that is open.
     swipe: Option<&'static str>,
     busy: bool,
@@ -247,6 +252,7 @@ impl State {
         self.keys.closed();
         self.firewall.closed();
         self.webapps.closed();
+        self.startup.closed();
         self.drafts.clear();
         self.swipe = None;
     }
@@ -294,6 +300,7 @@ pub enum Event {
     Shortcuts(shortcuts::Event),
     Firewall(firewall::Event),
     WebApps(webapps::Event),
+    Startup(startup::Event),
     /// Opens the jobs of a swipe, or closes them.
     Swipe(&'static str),
     Load,
@@ -429,7 +436,9 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
                 Section::Themes => return crate::thumbnails(i),
                 // One may have just been added, as a web page for example.
                 Section::Shortcuts => return crate::look_for_apps(i.app_photos.clone()),
-                _ => return look_for(section),
+                // Its pictures, too.
+                Section::Startup => return Task::batch([crate::thumbnails(i), look_for(i, section)]),
+                _ => return look_for(i, section),
             }
         }
         Event::Typed(q) => s.typed = q.chars().take(80).collect(),
@@ -546,6 +555,7 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
         Event::Printers(e) => return printers::update(&mut s.printers, e),
         Event::Firewall(e) => return firewall::update(&mut s.firewall, i.open.is_some(), e),
         Event::WebApps(e) => return webapps::update(&mut s.webapps, &i.paths, e),
+        Event::Startup(e) => return startup::update(&mut s.startup, &i.paths, e),
         Event::Swipe(name) => s.swipe = (s.swipe != Some(name)).then_some(name),
         Event::Password(p) => s.password = p.chars().take(256).collect(),
         Event::Load => {
@@ -575,9 +585,10 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
 }
 
 /// What a section needs to find out when it comes into view.
-pub fn look_for(section: Section) -> Task<Message> {
+pub fn look_for(i: &Shell, section: Section) -> Task<Message> {
     match section {
         Section::Certificate => look_for_certificates(),
+        Section::Startup => startup::look(&i.paths),
         Section::Firewall => firewall::look(),
         Section::Apps => webapps::look(),
         _ => Task::none(),
@@ -601,17 +612,18 @@ fn why(p: Problem) -> String {
 
 pub fn view(i: &Shell) -> Piece<'_> {
     let (e, c) = (&i.e, &i.e.theme.colors);
-    let mut sections = column![container(column![e.sign(t("Settings"), 21.0, c.text, true), e.label(drg_core::NAME, 14.0, c.muted, false)].spacing(2)).padding(Padding { bottom: 10.0, left: 4.0, ..Padding::ZERO })].spacing(4).width(200);
+    let mut sections = column![container(column![e.sign(t("Settings"), 21.0, c.text, true), e.label(drg_core::NAME, 14.0, c.muted, false)].spacing(2)).padding(Padding { bottom: 10.0, left: 4.0, ..Padding::ZERO })].spacing(2).width(200);
     // Without a touchpad there is nothing to choose about it.
     for s in Section::ALL.into_iter().filter(|s| *s != Section::Touchpad || i.touchpad) {
         let (name, drawing) = s.name();
         let col = if s == i.set.section { c.accent } else { c.text };
-        let cells = row![icon(drawing, 19.0, color(col)), e.label(name, 16.0, col, true)].spacing(14).align_y(Center).padding([0, 14]).height(38).width(Length::Fill);
+        let cells = row![icon(drawing, 19.0, color(col)), e.label(name, 16.0, col, true)].spacing(14).align_y(Center).padding([0, 14]).height(36).width(Length::Fill);
         sections = sections.push(e.piece(CONTROL).fill(if s == i.set.section { color(c.raised) } else { Color::TRANSPARENT }).hover(color(c.raised)).on_press(send(Event::Go(s))).around(cells));
     }
     let mut inner = column![].spacing(18);
     inner = inner.push(match i.set.section {
         Section::Themes => themes(i),
+        Section::Startup => startup::view(i),
         Section::Screen => screen(i),
         Section::Animations => animations(i),
         Section::Keyboard => keyboard(i),
@@ -688,6 +700,28 @@ fn search<'a>(i: &Shell, hint: &'static str, on_submit: Message) -> Piece<'a> {
     entry(i, "choice", hint, &i.set.typed, false, |q| send(Event::Typed(q)), on_submit)
 }
 
+/// Pictures to choose from, in rows of three, with the one in use marked.
+fn photos<'a>(i: &Shell, all: &[wallpapers::Wallpaper], current: Option<&PathBuf>, on_press: impl Fn(&wallpapers::Wallpaper) -> Message) -> Piece<'a> {
+    let (e, c) = (&i.e, &i.e.theme.colors);
+    let mut rows = column![].spacing(10);
+    for trio in all.chunks(3) {
+        let mut cells = row![].spacing(10);
+        for f in trio {
+            let photo: Piece<'_> = match i.thumbnails.get(&f.path) {
+                Some(h) => iced::widget::image(h.clone()).width(Length::Fill).height(104).content_fit(iced::ContentFit::Cover).into(),
+                None => container(Space::new()).width(Length::Fill).height(104).into(),
+            };
+            let mark = if Some(&f.path) == current { color(c.accent) } else { Color::TRANSPARENT };
+            cells = cells.push(e.piece(Shape(4.0, 0.0)).fill(mark).hover(color(c.line)).on_press(on_press(f)).around(container(photo).padding(3)));
+        }
+        for _ in trio.len()..3 {
+            cells = cells.push(gap());
+        }
+        rows = rows.push(cells);
+    }
+    rows.into()
+}
+
 fn themes(i: &Shell) -> Piece<'_> {
     let (e, c, a) = (&i.e, &i.e.theme.colors, &i.e.settings);
     // In rows of three, like the wallpapers.
@@ -706,22 +740,7 @@ fn themes(i: &Shell) -> Piece<'_> {
     }
 
     let current = wallpapers::current(&e.theme, a);
-    let mut rows = column![].spacing(10);
-    for trio in wallpapers::of(&e.theme).chunks(3) {
-        let mut cells = row![].spacing(10);
-        for f in trio {
-            let photo: Piece<'_> = match i.thumbnails.get(&f.path) {
-                Some(h) => iced::widget::image(h.clone()).width(Length::Fill).height(104).content_fit(iced::ContentFit::Cover).into(),
-                None => container(Space::new()).width(Length::Fill).height(104).into(),
-            };
-            let mark = if Some(f) == current.as_ref() { color(c.accent) } else { Color::TRANSPARENT };
-            cells = cells.push(e.piece(Shape(4.0, 0.0)).fill(mark).hover(color(c.line)).on_press(Message::Save(Setting::Wallpaper(f.file.clone()))).around(container(photo).padding(3)));
-        }
-        for _ in trio.len()..3 {
-            cells = cells.push(gap());
-        }
-        rows = rows.push(cells);
-    }
+    let rows = photos(i, &wallpapers::of(&e.theme), current.as_ref().map(|f| &f.path), |f| Message::Save(Setting::Wallpaper(f.file.clone())));
 
     let on_boot = |now: OnBoot, key: &'static str| {
         let button = |name: &'static str, on: bool, value: &str| small_button(i, name, on, Message::Save(Setting::Word(key, value.into())));

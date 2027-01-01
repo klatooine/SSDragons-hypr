@@ -35,7 +35,7 @@ pub fn of(theme: &Theme) -> Vec<Wallpaper> {
     if own.is_empty() { list(theme.dirs.iter().map(|d| d.join("wallpapers"))) } else { own }
 }
 
-fn list(dirs: impl IntoIterator<Item = PathBuf>) -> Vec<Wallpaper> {
+pub fn list(dirs: impl IntoIterator<Item = PathBuf>) -> Vec<Wallpaper> {
     let mut seen = BTreeMap::new();
     for dir in dirs {
         let Ok(entries) = fs::read_dir(dir) else { continue };

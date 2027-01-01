@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
-<!-- pkexec picks one of the two by the first word that firewall.sh gets. -->
+<!-- For firewall.sh, pkexec picks one of its two by the first word that it gets. -->
 <policyconfig>
   <vendor>SSDragons-hypr</vendor>
   <action id="com.ssdragons.drg.firewall.show">
@@ -28,5 +28,17 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/drg/firewall.sh</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">change</annotate>
+  </action>
+  <action id="com.ssdragons.drg.boot-image">
+    <description>Change the startup picture</description>
+    <description xml:lang="es">Cambiar la imagen de arranque</description>
+    <message>Changing the startup picture needs your password</message>
+    <message xml:lang="es">Para cambiar la imagen de arranque hace falta tu contraseña</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/drg/boot-image.sh</annotate>
   </action>
 </policyconfig>
