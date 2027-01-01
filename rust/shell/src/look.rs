@@ -604,6 +604,15 @@ mod tests {
         assert_eq!((t.left(now + Duration::from_secs(9)), t.left(now - Duration::from_secs(60))), (0.0, 1.0));
     }
 
+    /// The ones offered to the themes of other people.
+    #[test]
+    fn the_fonts_of_the_gallery_are_here() {
+        let plain = |t: &str| t.replace([' ', '-'], "");
+        for name in drg_core::gallery::UI_FONTS.iter().chain(&drg_core::gallery::DISPLAY_FONTS) {
+            assert!(FONTS.iter().any(|(file, _)| plain(file).starts_with(&plain(name))), "{name}");
+        }
+    }
+
     /// Without its file, iced writes with another font and says nothing.
     #[test]
     fn every_theme_brings_its_fonts() {
