@@ -283,6 +283,8 @@ struct Shell {
     /// The ones asked for, with the size of the file: half a copy comes out wrong, and
     /// is tried again once it grows.
     asked: HashMap<PathBuf, u64>,
+    /// How long the wallpaper has been there, if they take turns.
+    turn: wallpapers::Turn,
     /// What is in each workspace, while they are in view.
     overview: Option<Overview>,
     /// The one behind the workspaces.
@@ -373,6 +375,7 @@ fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell
             dates: calendar::Dates::load(&paths),
             thumbnails: HashMap::new(),
             asked: HashMap::new(),
+            turn: wallpapers::Turn::default(),
             overview: None,
             wallpaper: None,
             window_pictures: HashMap::new(),
@@ -780,6 +783,28 @@ fn follow_the_sun(i: &mut Shell) {
     }
 }
 
+/// The next wallpaper of the theme, when its time comes. Not in the middle of a game: then
+/// it waits for the end.
+fn take_turns(i: &mut Shell) {
+    static PUT: Latest<Paths> = Latest::new();
+    if i.game || !i.turn.is_over(&i.e.theme, &i.e.settings, Instant::now()) {
+        return;
+    }
+    let Some(next) = wallpapers::next(&i.e.theme, &i.e.settings) else { return };
+    if wallpapers::current(&i.e.theme, &i.e.settings).as_ref() == Some(&next) {
+        return; // there is only one
+    }
+    match prefs::update(&i.paths, &["wallpapers", &i.e.theme.id], next.file) {
+        // The bar hears about it like everybody else, once the picture has been looked at.
+        Ok(_) => PUT.run(i.paths.clone(), |paths| {
+            if let Err(e) = apply::wallpaper(&paths) {
+                eprintln!("{e}");
+            }
+        }),
+        Err(e) => eprintln!("{e}"),
+    }
+}
+
 fn set_quiet(i: &mut Shell, quiet: Quiet) {
     i.quiet = quiet;
     quiet.save(&i.paths);
@@ -828,6 +853,7 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
                 set_quiet(i, Quiet::Off);
             }
             follow_the_sun(i);
+            take_turns(i);
             let reminders = calendar::remind(i);
             // A picture added to the folder shows up while looking.
             if i.open.is_some_and(|(_, p)| p == Panel::Settings) && i.set.section == Section::Themes {

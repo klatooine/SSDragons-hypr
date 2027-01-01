@@ -29,6 +29,7 @@ Look
   drg wallpaper add <picture>...  add wallpapers to this theme
       --theme <name>                  ...to another theme
                                   they are the pictures in ~/Documents/wallpapers/<theme>
+  drg wallpaper-every 15|30|off   minutes until the next one of the same theme
   drg transparency <0-40>         how much shows through
   drg blur on|off
   drg night-light on|off|toggle   warmer light
@@ -149,6 +150,8 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
             apply(paths)?;
             println!("{}", w.file);
         }
+        ["wallpaper-every", "off"] => set("wallpaper_every", 0.into())?,
+        ["wallpaper-every", n] => set("wallpaper_every", minutes(n)?.into())?,
         ["transparency", n] => set("transparency", n.parse::<i64>().map_err(|_| Failure::from("Transparency is a number from 0 to 40."))?.into())?,
         ["blur", on @ ("on" | "off")] => set("blur", (*on == "on").into())?,
         ["night-light", "toggle"] => {

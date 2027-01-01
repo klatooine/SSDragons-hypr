@@ -169,6 +169,11 @@ pub fn all(paths: &Paths, t: &Theme, a: &Prefs, wallpaper: Option<&Wallpaper>, g
     paths::write_file(&paths.state.join("kitty.conf"), &kitty(t, a))?;
     paths::write_file(&paths.state.join("hypridle.conf"), &hypridle(a))?;
     hello::write(paths, t)?;
+    self::wallpaper(paths, wallpaper)
+}
+
+/// Writes down which picture is in view.
+pub fn wallpaper(paths: &Paths, wallpaper: Option<&Wallpaper>) -> Res<()> {
     let wallpaper = wallpaper.map(|f| f.path.to_string_lossy().into_owned()).unwrap_or_default();
     paths::write_file(&paths.state.join("wallpaper"), &wallpaper)
 }

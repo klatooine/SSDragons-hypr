@@ -75,6 +75,21 @@ pub fn apply(paths: &Paths) -> Res<()> {
     Ok(())
 }
 
+/// Only the wallpaper changed: Hyprland and the terminals need not hear about it, unless
+/// the colors come from the picture.
+pub fn wallpaper(paths: &Paths) -> Res<()> {
+    let (_, t, a) = load(paths)?;
+    if t.from_wallpaper {
+        return apply(paths);
+    }
+    generate::wallpaper(paths, wallpapers::current(&t, &a).as_ref())?;
+    follow_at_login(paths);
+    for who in ["shell", "wallpaper"] {
+        let _ = tell(who, "reload");
+    }
+    Ok(())
+}
+
 /// The login screen looks like the desktop. The installer creates this file and gives it
 /// to whoever installs; without it there is nothing to do.
 fn follow_at_login(paths: &Paths) {

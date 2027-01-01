@@ -13,7 +13,7 @@ use std::{
 use drg_core::{
     camera,
     i18n::{self, t, tf, tr},
-    settings::{Animations, Entrance, GESTURE_JOBS, LOCK_AFTER, OnBoot, Place, SCREENSAVER, Screen, Travel},
+    settings::{Animations, Entrance, GESTURE_JOBS, LOCK_AFTER, OnBoot, Place, SCREENSAVER, Screen, Travel, WALLPAPER_EVERY},
     system, wallpapers, weather,
 };
 use iced::{
@@ -713,6 +713,7 @@ fn themes(i: &Shell) -> Piece<'_> {
         rows,
         e.theme.from_wallpaper.then(|| note(i, t("This theme takes its colors from the picture you choose."), false)),
         note(i, tf("They are the pictures in ~/Documents/wallpapers/{}. The ones you put there show up here.", &[&e.theme.id]), false),
+        options(i, t("Automatic change"), WALLPAPER_EVERY.map(|m| (if m == 0 { t("Off").to_owned() } else { format!("{m} min") }, a.wallpaper_every == m, Message::Save(Setting::Number("wallpaper_every", m.into())))).into()),
         line(i, t("Theme on boot"), on_boot(a.boot_theme, "boot_theme")),
         (a.boot_theme == OnBoot::Random).then(|| options(i, t("Themes that take turns"), i.themes.iter().map(|t| (tr(&t.title).to_owned(), a.rotates(t), Message::Save(Setting::Rotation(t.id.clone(), !a.rotates(t))))).collect())),
         line(i, t("Wallpaper on boot"), on_boot(a.boot_wallpaper, "boot_wallpaper")),

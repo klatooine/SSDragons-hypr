@@ -3,6 +3,7 @@ use std::{
     fs,
     io::Read,
     path::{Path, PathBuf},
+    time::{Duration, Instant},
 };
 
 use crate::{Failure, Res, settings::Prefs, at, theme::Theme};
@@ -122,6 +123,29 @@ pub fn next(theme: &Theme, settings: &Prefs) -> Option<Wallpaper> {
     let current = current(theme, settings)?;
     let i = list.iter().position(|f| *f == current)?;
     list.get((i + 1) % list.len()).cloned()
+}
+
+/// How long the one in view has been there, for when they take turns.
+#[derive(Debug, Default)]
+pub struct Turn(Option<(Seen, Instant)>);
+
+/// The minutes asked for, the theme and its wallpaper.
+type Seen = (u16, String, Option<String>);
+
+impl Turn {
+    /// Whether the next one is due. One chosen by hand, another theme or other minutes
+    /// start the count again.
+    pub fn is_over(&mut self, theme: &Theme, settings: &Prefs, now: Instant) -> bool {
+        let every = settings.wallpaper_every;
+        let seen = (every, theme.id.clone(), settings.wallpapers.get(&theme.id).cloned());
+        let since = match &self.0 {
+            Some((before, since)) if *before == seen => *since,
+            _ => now,
+        };
+        let over = every > 0 && now.duration_since(since) >= Duration::from_secs(u64::from(every) * 60);
+        self.0 = Some((seen, if over { now } else { since }));
+        over
+    }
 }
 
 fn clean(name: &str) -> String {
