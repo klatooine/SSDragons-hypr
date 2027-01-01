@@ -160,7 +160,7 @@ impl Default for Prefs {
             theme: "space".into(),
             boot_theme: OnBoot::Random,
             boot_wallpaper: OnBoot::Random,
-            wallpaper_every: 0,
+            wallpaper_every: 30,
             rotation: BTreeMap::new(),
             transparency: 14,
             blur: true,

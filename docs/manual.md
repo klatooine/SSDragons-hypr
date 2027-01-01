@@ -99,8 +99,8 @@ On a narrow screen the bar leaves out the graphics card, the disk and the song.
 Settings, Themes, or `drg theme <name>`. The theme and the wallpaper can be fixed or random at each start.
 Only the themes ticked there take part in the random rotation.
 
-The wallpaper can also change by itself every 15 or 30 minutes, always among those of the theme in use:
-Settings, Themes, or `drg wallpaper-every 15|30|off`. It is off by default and waits while game mode is on.
+The wallpaper changes by itself every 30 minutes, always among those of the theme in use. Settings, Themes, or
+`drg wallpaper-every 15|30|off`, changes that. It waits while game mode is on.
 
 Wallpapers are the pictures in `~/Documents/wallpapers/<theme>`. Put one there, or run
 `drg wallpaper add picture.jpg`. An update adds new wallpapers once, so the ones you delete do not come

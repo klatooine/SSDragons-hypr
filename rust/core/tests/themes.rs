@@ -99,8 +99,9 @@ fn wallpapers_take_turns() {
     let (neon, matrix) = (&themes[1], &themes[2]);
     let (start, mut turn) = (Instant::now(), wallpapers::Turn::default());
     let at = |minutes: u64| start + Duration::from_secs(minutes * 60);
-    // Nobody asked for it.
-    let mut a = Prefs::load(&r).unwrap();
+    // Every half an hour, if nobody says otherwise.
+    assert_eq!(Prefs::load(&r).unwrap().wallpaper_every, 30);
+    let mut a = settings::update(&r, &["wallpaper_every"], 0).unwrap();
     assert!(!turn.is_over(neon, &a, at(0)) && !turn.is_over(neon, &a, at(600)));
     a = settings::update(&r, &["wallpaper_every"], 15).unwrap();
     assert!(!turn.is_over(neon, &a, at(600)) && !turn.is_over(neon, &a, at(614)));
