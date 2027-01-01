@@ -36,6 +36,7 @@ use iced_layershell::{
 };
 use shell::{
     apps::{self, App},
+    files::{self, Found, Index},
     overview::{self, Overview},
     bluetooth, netbird, wifi,
     notices::{self, Notice, Reply},
@@ -78,6 +79,8 @@ const MAX_TOASTS: usize = 4;
 const TOAST_HEIGHT: u32 = 112;
 const TOAST_GAP: u32 = 10;
 const TOAST_WIDTH: u32 = 400;
+/// Applications and files in the launcher.
+const MAX_ROWS: usize = 8;
 const MAX_KEPT: usize = 60;
 /// Our own notices, out of reach of the numbers the others get.
 const NOTICE_PENDING: u32 = u32::MAX;
@@ -173,6 +176,9 @@ enum Message {
     Workspaces(Workspaces),
     /// The installed ones, with the icons that are not drawings.
     Apps(Vec<App>, HashMap<PathBuf, Handle>),
+    /// The list of the files, and what was found in it for what was typed.
+    Index(Option<Arc<Index>>),
+    Files(String, Vec<Found>),
     Clips(Vec<Clip>),
     Sound(Sound),
     Pulse(Pulse),
@@ -185,6 +191,9 @@ enum Message {
     Typed(String),
     Submit,
     Launch(App),
+    OpenFile(Found),
+    /// In its folder.
+    ShowFile(Found),
     Month(i32),
     Day(Date),
     Agenda(Arc<Agenda>),
@@ -290,6 +299,11 @@ struct Shell {
     /// The icons of the apps that are not drawings, by file.
     app_photos: HashMap<PathBuf, Handle>,
     uses: HashMap<String, u32>,
+    index: Option<Arc<Index>>,
+    /// The list of the files is being made.
+    indexing: bool,
+    /// What was typed when they were looked for, and the files found.
+    files: (String, Vec<Found>),
     month: i32,
     dates: calendar::Dates,
     thumbnails: HashMap<PathBuf, Handle>,
@@ -382,6 +396,9 @@ fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell
             chosen: 0,
             apps: Vec::new(),
             app_photos: HashMap::new(),
+            index: None,
+            indexing: false,
+            files: Default::default(),
             month: 0,
             dates: calendar::Dates::load(&paths),
             thumbnails: HashMap::new(),
@@ -512,6 +529,20 @@ fn look_for_apps(mut photos: HashMap<PathBuf, Handle>) -> Task<Message> {
     Task::perform(feeds::job(look), |r| r.map_or(Message::Nothing, |(all, photos)| Message::Apps(all, photos)))
 }
 
+/// Anew each time the launcher opens, unless it is still on it.
+fn list_files(i: &mut Shell) -> Task<Message> {
+    if std::mem::replace(&mut i.indexing, true) {
+        return Task::none();
+    }
+    Task::perform(feeds::job(Index::of_home), |x| Message::Index(x.flatten().map(Arc::new)))
+}
+
+fn look_for_files(i: &Shell) -> Task<Message> {
+    let (Some(index), true) = (i.index.clone(), files::is_enough(&i.q) && is_open(i, Panel::Launcher)) else { return Task::none() };
+    let q = i.q.clone();
+    Task::perform(feeds::job(move || (index.find(&q, MAX_ROWS), q)), |r| r.map_or(Message::Nothing, |(all, q)| Message::Files(q, all)))
+}
+
 fn read_uses(r: &Paths) -> HashMap<String, u32> {
     let text = std::fs::read_to_string(r.state.join("uses")).unwrap_or_default();
     text.lines().filter_map(|l| l.split_once('\t')).filter_map(|(n, a)| Some((a.to_owned(), n.parse().ok()?))).collect()
@@ -521,6 +552,7 @@ fn open_panel(i: &mut Shell, p: Panel) -> Task<Message> {
     let id = window::Id::unique();
     i.open = Some((id, p));
     (i.q, i.chosen, i.month) = (String::new(), 0, 0);
+    i.files = Default::default();
     // Alt + Tab also goes over what is full screen, and takes no keys.
     let (layer, keyboard) = if p == Panel::Switcher { (Layer::Overlay, KeyboardInteractivity::None) } else { (Layer::Top, KeyboardInteractivity::Exclusive) };
     let new = Task::done(Message::NewLayerShell {
@@ -545,10 +577,9 @@ fn open_panel(i: &mut Shell, p: Panel) -> Task<Message> {
             let look = Task::perform(feeds::job(overview::look), |o| Message::Overview(o.flatten()));
             Task::batch([look, shrink_all(i, current.into_iter().collect())])
         }
-        Panel::Launcher | Panel::Apps => {
-            // Those of the last time are in view meanwhile.
-            look_for_apps(i.app_photos.clone())
-        }
+        // Those of the last time are in view meanwhile.
+        Panel::Launcher => Task::batch([look_for_apps(i.app_photos.clone()), list_files(i)]),
+        Panel::Apps => look_for_apps(i.app_photos.clone()),
         Panel::Clipboard => {
             Task::perform(feeds::job(clips::all), |c| c.map_or(Message::Nothing, Message::Clips))
         }
@@ -711,8 +742,47 @@ fn found(i: &Shell) -> Vec<&App> {
         return apps::find(&i.apps, &i.q, |n| if i.q.trim().is_empty() { 0 } else { i.uses.get(n).copied().unwrap_or(0) });
     }
     let mut v = apps::find(&i.apps, &i.q, |n| i.uses.get(n).copied().unwrap_or(0));
-    v.truncate(6);
+    // They give way to the files, but not all of them.
+    v.truncate((MAX_ROWS - i.files.1.len()).clamp(4, 6));
     v
+}
+
+/// A row of the launcher.
+#[derive(Debug, Clone, PartialEq)]
+enum Row {
+    /// The result of what was typed.
+    Sum(String),
+    App(App),
+    File(Found),
+}
+
+fn rows(i: &Shell) -> Vec<Row> {
+    let mut all: Vec<Row> = calc::solve(&i.q, i18n::decimal_comma()).map(Row::Sum).into_iter().collect();
+    let apps = found(i);
+    let left = MAX_ROWS - apps.len();
+    all.extend(apps.into_iter().cloned().map(Row::App));
+    all.extend(i.files.1.iter().take(left).cloned().map(Row::File));
+    all
+}
+
+/// Changes what there is to choose from. The chosen one stays chosen, if one before it
+/// came or went.
+fn keep_chosen(i: &mut Shell, change: impl FnOnce(&mut Shell)) {
+    if is_open(i, Panel::Apps) {
+        let chosen = found(i).get(i.chosen).map(|a| (*a).clone());
+        change(i);
+        i.chosen = chosen.and_then(|c| found(i).iter().position(|a| **a == c)).unwrap_or(0);
+    } else if is_open(i, Panel::Launcher) {
+        let chosen = rows(i).into_iter().nth(i.chosen);
+        change(i);
+        i.chosen = chosen.and_then(|c| rows(i).iter().position(|r| *r == c)).unwrap_or(0);
+    } else {
+        change(i);
+    }
+}
+
+fn is_open(i: &Shell, panel: Panel) -> bool {
+    i.open.is_some_and(|(_, p)| p == panel)
 }
 
 /// Keeps it and lets it be heard. Only the sound changes: Hyprland and the rest need not
@@ -843,13 +913,18 @@ fn reload(i: &mut Shell) -> Res<()> {
 fn update(i: &mut Shell, m: Message) -> Task<Message> {
     match m {
         Message::Workspaces(e) => i.workspaces = e,
-        Message::Apps(all, photos) => {
-            // The chosen one stays chosen, if one before it came or went.
-            let chosen = found(i).get(i.chosen).map(|a| (*a).clone());
-            (i.apps, i.app_photos) = (all, photos);
-            if i.open.is_some_and(|(_, p)| matches!(p, Panel::Launcher | Panel::Apps)) {
-                i.chosen = chosen.and_then(|c| found(i).iter().position(|a| **a == c)).unwrap_or(0);
+        Message::Apps(all, photos) => keep_chosen(i, |i| (i.apps, i.app_photos) = (all, photos)),
+        Message::Index(index) => {
+            i.indexing = false;
+            if index.is_some() {
+                i.index = index;
             }
+            return look_for_files(i);
+        }
+        // What was typed may have changed meanwhile.
+        Message::Files(q, all) if q == i.q && is_open(i, Panel::Launcher) => {
+            // The best one is chosen until the arrows say otherwise.
+            if i.chosen == 0 { i.files = (q, all) } else { keep_chosen(i, |i| i.files = (q, all)) }
         }
         Message::Clips(c) => i.clips = c,
         Message::Sound(s) => {
@@ -1092,7 +1167,7 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
         Message::KeyPress(Named::Enter | Named::ArrowLeft | Named::ArrowRight) => {}
         Message::KeyPress(k) => {
             let in_clips = i.open.is_some_and(|(_, p)| p == Panel::Clipboard);
-            let n = if in_clips { panels::matching_clips(i).len() } else { found(i).len() };
+            let n = if in_clips { panels::matching_clips(i).len() } else { rows(i).len() };
             i.chosen = if k == Named::ArrowDown { (i.chosen + 1).min(n.saturating_sub(1)) } else { i.chosen.saturating_sub(1) };
         }
         Message::GoTo(n) => feeds::go_to(n),
@@ -1101,6 +1176,10 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
             if i.open.is_some_and(|(_, p)| p == Panel::Apps) {
                 return grids::scroll(0);
             }
+            // Those that are still right stay in view while it looks again.
+            let typed = i.q.clone();
+            i.files.1.retain(|f| f.matches(&typed));
+            return look_for_files(i);
         }
         Message::Submit => {
             if i.open.is_some_and(|(_, p)| p == Panel::Power) {
@@ -1111,8 +1190,13 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
                 let which = panels::matching_clips(i).get(i.chosen).map(|c| (*c).clone());
                 return which.map_or_else(Task::none, |c| Task::done(Message::Paste(c)));
             }
-            if i.open.is_some_and(|(_, p)| p == Panel::Launcher) && let Some(r) = calc::solve(&i.q, i18n::decimal_comma()) {
-                return Task::batch([clipboard::write(r), close_panel(i)]);
+            if is_open(i, Panel::Launcher) {
+                return match rows(i).into_iter().nth(i.chosen) {
+                    Some(Row::Sum(r)) => Task::batch([clipboard::write(r), close_panel(i)]),
+                    Some(Row::App(a)) => Task::done(Message::Launch(a)),
+                    Some(Row::File(f)) => Task::done(Message::OpenFile(f)),
+                    None => Task::none(),
+                };
             }
             if let Some(a) = found(i).get(i.chosen) {
                 return Task::done(Message::Launch((*a).clone()));
@@ -1129,6 +1213,16 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
                 }
                 Err(e) => eprintln!("{e}"),
             }
+            return close_panel(i);
+        }
+        Message::OpenFile(f) => {
+            // Asking which program opens it takes a moment.
+            let apps = i.apps.clone();
+            thread::spawn(move || f.open(&apps).unwrap_or_else(|e| eprintln!("{e}")));
+            return close_panel(i);
+        }
+        Message::ShowFile(f) => {
+            thread::spawn(move || f.show().unwrap_or_else(|e| eprintln!("{e}")));
             return close_panel(i);
         }
         Message::Month(n) => {

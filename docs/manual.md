@@ -4,6 +4,7 @@ What each part does, how to change it and what it does not cover. To install, se
 [README](../README.md#install).
 
 **Desktop:**
+[launcher](#launcher) ·
 [applications and workspaces](#applications-and-workspaces) ·
 [power menu](#power-menu) ·
 [touchpad](#touchpad) ·
@@ -43,6 +44,24 @@ What each part does, how to change it and what it does not cover. To install, se
 [settings for one computer](#settings-for-one-computer) ·
 [if the screen stays locked](#if-the-screen-stays-locked) ·
 [development](#development)
+
+## Launcher
+
+`Super + Space`. Type the name of an application, a document or a folder, or a sum: `20% of 350`,
+`15 in to cm`. Choose with the arrows. Enter opens it, or copies the result. Right click on a file shows it
+in its folder.
+
+![The launcher with "lis" typed, showing applications and files](../art/screenshots/launcher.jpg)
+
+It looks for files from the second letter, by name, not by what they say inside. Several words can go in any
+order, and some of them can be in the name of the folder: `lisbon tickets`. The closest name goes first and,
+among equals, the last one that changed.
+
+It looks in your home folder. It leaves out hidden files, network folders, and what programs make for
+themselves, such as `node_modules`. What is inside git repositories goes after the rest. The list is made
+when the launcher opens and stays in memory.
+
+A file opens with the program chosen for its kind. If there is none, its folder opens.
 
 ## Applications and workspaces
 

@@ -28,6 +28,8 @@ pub struct App {
 pub fn plain_text(s: &str) -> String {
     s.to_lowercase()
         .chars()
+        // Files that come from a Mac have the accents apart from their letters.
+        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
         .map(|c| match c {
             'á' | 'à' | 'ä' => 'a',
             'é' | 'è' | 'ë' => 'e',
@@ -173,6 +175,23 @@ pub fn find<'a>(apps: &'a [App], q: &str, uses: impl Fn(&str) -> u32) -> Vec<&'a
     v.into_iter().map(|(_, _, a)| a).collect()
 }
 
+/// Starts a program and leaves it on its own.
+pub fn start(command: &[&str]) -> Res<()> {
+    let child = Command::new(command[0])
+        .args(&command[1..])
+        .current_dir(env::var_os("HOME").as_deref().map_or(Path::new("/"), Path::new))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        // In its own group: if the shell closes, the app stays.
+        .process_group(0)
+        .spawn();
+    let mut child = child.map_err(|e| Failure(format!("Cannot open {}: {e}", command[0])))?;
+    // Someone has to collect it when it ends, or it would stay as a zombie.
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
 /// The application of a window.
 pub fn of_window<'a>(apps: &'a [App], class: &str) -> Option<&'a App> {
     let class = class.to_lowercase();
@@ -185,24 +204,18 @@ pub fn of_window<'a>(apps: &'a [App], class: &str) -> Option<&'a App> {
 }
 
 impl App {
+    fn start(&self, file: Option<&str>) -> Res<()> {
+        let terminal: &[&str] = if self.in_terminal { &["kitty", "--"] } else { &[] };
+        let command: Vec<&str> = terminal.iter().copied().chain(self.command.iter().map(String::as_str)).chain(file).collect();
+        start(&command)
+    }
+
     pub fn open(&self) -> Res<()> {
-        let mut command: Vec<&str> = self.command.iter().map(String::as_str).collect();
-        if self.in_terminal {
-            command.splice(0..0, ["kitty", "--"]);
-        }
-        let child = Command::new(command[0])
-            .args(&command[1..])
-            .current_dir(env::var_os("HOME").as_deref().map_or(Path::new("/"), Path::new))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            // In its own group: if the shell closes, the app stays.
-            .process_group(0)
-            .spawn();
-        let mut child = child.map_err(|e| Failure(format!("Cannot open {}: {e}", self.name)))?;
-        // Someone has to collect it when it ends, or it would stay as a zombie.
-        std::thread::spawn(move || child.wait());
-        Ok(())
+        self.start(None)
+    }
+
+    pub fn open_file(&self, path: &str) -> Res<()> {
+        self.start(Some(path))
     }
 }
 

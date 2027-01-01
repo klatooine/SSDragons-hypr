@@ -124,7 +124,7 @@ no shaders or other code.
 
 | Keys | |
 |---|---|
-| `Super + Space` | launcher and calculator |
+| `Super + Space` | launcher: applications, [files](docs/manual.md#launcher) and sums |
 | `Super + A` | all the applications |
 | `Alt + Tab` | the windows, with a picture of each one |
 | `Super + W` | all the workspaces |
