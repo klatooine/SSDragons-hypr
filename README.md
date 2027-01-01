@@ -112,6 +112,10 @@ the rest is in one that is easier to read.
 To make one, copy a folder of [`themes`](themes) to `~/.local/share/drg/themes/<name>`, edit it and run
 `drg check`. Wallpapers go in `~/Documents/wallpapers/<theme>`.
 
+Themes made by other people are in the [gallery](gallery): `drg theme gallery` lists them and
+`drg theme add <name>` installs one. Each is reviewed first, and can only have colors, shapes and pictures:
+no shaders or other code.
+
 ## Shortcuts
 
 `Super + H` lists all of them, and Settings, Shortcuts, [changes their keys](docs/manual.md#shortcuts).
@@ -161,6 +165,7 @@ place. If the lock screen fails, `hyprlock` does.
 | [`rust`](rust) | the programs: `core`, `shell`, `scenes`, `lock` and `drg` |
 | [`rust/vendor`](rust/vendor) | patched `iced_wgpu`, `layershellev` and `sessionlockev`, with [the reasons](rust/vendor/README.md) |
 | [`themes`](themes) | colors, shapes, wallpapers and shaders |
+| [`gallery`](gallery) | where the themes of other people are, and how to send one |
 | [`system`](system) | systemd units, udev and polkit rules, boot screen, login, update scripts |
 | [`i18n`](i18n) | translations |
 
@@ -184,6 +189,7 @@ same switches.
 | Network | ufw blocks incoming connections, except [what drg's own parts need](docs/manual.md#firewall) and ssh if its server was already on |
 | Security updates | a daily check installs the fixes Arch rates high or critical; those that need the kernel or drivers wait for `drg update` |
 | AUR | `drg update` shows what changed in each package, asks, and builds it without sudo |
+| Themes of other people | colors and pictures only, checked one by one, from the exact commit that was [reviewed](gallery#reviewing-one) |
 | drg itself | after the first install, `drg update` only moves to versions signed with the key in [`system/signers`](system/signers) |
 
 ## Development

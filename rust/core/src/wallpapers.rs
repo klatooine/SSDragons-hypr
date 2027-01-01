@@ -112,6 +112,33 @@ pub fn hand_out(theme: &Theme) -> Res<usize> {
     Ok(copied)
 }
 
+/// Takes the pictures of `given` that `which` picks out of the person's folder, only while they
+/// are still the same: one changed stays. They can be handed out again.
+pub fn take_back(given: &Path, own: &Path, which: impl Fn(&str, &[u8]) -> bool) -> Res<()> {
+    let mut gone = Vec::new();
+    for w in list([given.to_owned()]) {
+        let (data, path) = (at(&w.path, fs::read(&w.path))?, own.join(&w.file));
+        // A link is the person's own doing.
+        let same = fs::symlink_metadata(&path).is_ok_and(|m| m.is_file() && m.len() == data.len() as u64);
+        if which(&w.file, &data) && same && at(&path, fs::read(&path))? == data {
+            at(&path, fs::remove_file(&path))?;
+            gone.push(w.file);
+        }
+    }
+    let record = own.join(GIVEN);
+    if !gone.is_empty() && let Ok(text) = fs::read_to_string(&record) {
+        let left: String = text.lines().filter(|l| !gone.iter().any(|g| g == l)).map(|l| format!("{l}\n")).collect();
+        at(&record, fs::write(&record, left))?;
+    }
+    Ok(())
+}
+
+/// After the last picture of a theme that is gone: its folder goes too, if nothing else is in it.
+pub fn forget(own: &Path) {
+    let _ = fs::remove_file(own.join(GIVEN));
+    let _ = fs::remove_dir(own);
+}
+
 /// The chosen one or, if it is gone, the first.
 pub fn current(theme: &Theme, settings: &Prefs) -> Option<Wallpaper> {
     let list = of(theme);

@@ -1449,7 +1449,11 @@ restart_bar() {
 
 finish() {
   bold "$(t "Done.")"
-  if ((!DRY)); then drg check >/dev/null || warn "drg check"; fi
+  if ((!DRY)); then
+    drg check >/dev/null || warn "drg check"
+    # The ones added from the gallery.
+    drg theme update || warn "drg theme update"
+  fi
   local w
   for w in "${NOTES[@]}"; do say "$w"; done
   for w in "${WARNINGS[@]}"; do printf '  \033[33m%s\033[0m\n' "$w"; done

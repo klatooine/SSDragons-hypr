@@ -14,6 +14,7 @@ pub mod calc;
 pub mod camera;
 pub mod details;
 pub mod equalizer;
+pub mod gallery;
 pub mod game;
 pub mod generate;
 pub mod gtk;
