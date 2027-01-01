@@ -177,6 +177,22 @@ HOOK = r"""
 })();
 """
 
+# To sign in with a passkey, the browser has to show windows of its own, and this one has none:
+# Apple's page would wait for them for ever. Without passkeys it asks for the password.
+NO_PASSKEYS = r"""
+(() => {
+  if (!/(^|\.)apple\.com$/.test(location.hostname) && !LOCAL) return;
+  delete window.PublicKeyCredential;
+  const all = window.CredentialsContainer?.prototype;
+  for (const name of ["get", "create"]) {
+    const before = all?.[name];
+    if (before) all[name] = function (what) {
+      return what?.publicKey ? Promise.reject(new DOMException("No passkeys here", "NotAllowedError")) : before.call(this, what);
+    };
+  }
+})();
+"""
+
 
 def widevine() -> Path | None:
     """The newest of the first place that has one."""
@@ -226,6 +242,17 @@ def is_apple(url: QUrl) -> bool:
     return url.scheme() == "https" and (url.host() == "apple.com" or url.host().endswith(".apple.com"))
 
 
+def add_script(scripts, name: str, code: str, frames: bool) -> None:
+    """Before anything of the page, and among its own things."""
+    script = QWebEngineScript()
+    script.setName(name)
+    script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+    script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+    script.setRunsOnSubFrames(frames)
+    script.setSourceCode(code)
+    scripts.insert(script)
+
+
 class Page(QWebEnginePage):
     def __init__(self, profile: QWebEngineProfile, home: QUrl, view: "View") -> None:
         super().__init__(profile, view)
@@ -269,12 +296,10 @@ class View(QWebEngineView):
         self.profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
         page = Page(self.profile, home, self)
         origin = home.toString(QUrl.UrlFormattingOption.RemovePath | QUrl.UrlFormattingOption.RemoveQuery)
-        script = QWebEngineScript()
-        script.setName("drg")
-        script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
-        script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
-        script.setSourceCode(HOOK.replace("ORIGIN", json.dumps(origin), 1).replace("TOKEN", json.dumps(page.token), 1))
-        page.scripts().insert(script)
+        hook = HOOK.replace("ORIGIN", json.dumps(origin), 1).replace("TOKEN", json.dumps(page.token), 1)
+        add_script(page.scripts(), "drg", hook, False)
+        # In every frame, and in the windows it may open to sign in.
+        add_script(self.profile.scripts(), "drg-passkeys", NO_PASSKEYS.replace("LOCAL", json.dumps(not is_apple(home))), True)
         page.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False)
         page.settings().setAttribute(QWebEngineSettings.WebAttribute.ErrorPageEnabled, False)
         page.loadFinished.connect(self.loaded)

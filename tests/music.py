@@ -22,6 +22,8 @@ ENGINE = Path(__file__).parent.parent / "system/music.py"
 # As much of MusicKit as the player uses.
 PAGE = r"""<title>x</title><script>
 navigator.requestMediaKeySystemAccess = async () => { if (location.search === "?bare") throw new Error(); return {}; };
+let passkeys = "PublicKeyCredential" in window;
+navigator.credentials?.get({ publicKey: { challenge: new Uint8Array(16) } }).then(() => (passkeys = true), (e) => (passkeys ||= e.message !== "No passkeys here"));
 const heard = {};
 const fire = (name, e) => (heard[name] ?? []).forEach((f) => f(e));
 const names = ["Paper Lanterns", "Night Ferry to Osaka with the Windows Open", "Low Orbit", "Copper Rain", "Hello, 東京", "Second Sun", "Static Garden", "The Long Way Back", "Glass Harbour", "Velvet Engine", "Slow Comet", "Salt & Neon", "Tin Roof", "Afterglow", "Moth", "Northern Line"];
@@ -32,7 +34,7 @@ const shelf = (kind, total) => (p, { limit, offset = 0 }) => {
   for (let n = offset; n < Math.min(total, offset + limit); n++) data.push({ id: kind + n, attributes: { name: `${kind} ${n}`, artistName: who[n % 4] } });
   return { data, next: offset + limit < total ? "more" : undefined };
 };
-const api = { "/v1/me/library/playlists": shelf("list", 130), "/v1/me/library/albums": shelf("album", 12),
+const api = { "/v1/me/library/playlists": shelf("list", 130), "/v1/me/library/albums": (...all) => passkeys ? { data: [] } : shelf("album", 12)(...all),
   "/v1/catalog/es/search": () => ({ results: { songs: { data: [...Array(16).keys()].map(song) }, albums: { data: [{ id: "a1", attributes: { name: "Demo", artistName: who[0] } }] } } }) };
 const s = { none: 0, loading: 1, playing: 2, paused: 3, stopped: 4, ended: 5, seeking: 6, waiting: 8, stalled: 9, completed: 10 };
 const mk = { isAuthorized: location.search !== "?out", storefrontId: "es", volume: 1, shuffleMode: 0, repeatMode: 0, bitrate: 256, playbackState: 0, currentPlaybackTime: 0, queue: { items: [], position: -1 },
@@ -120,6 +122,8 @@ rest = expect("and the rest", a("list", list="playlists", first=False, more=Fals
 if len(first.get("items", [])) != 100 or len(rest.get("items", [])) != 30:
     failures += 1
     print("FAILS", "all the playlists")
+order(do="albums")
+expect("no passkeys, which would leave the sign in waiting", lambda n: n["k"] == "list" and n["list"] == "albums" and len(n["items"]) == 12)
 order(do="search", term='"; alert(1) //\n</script>')
 found = expect("a search, whatever it is written in it", a("list", list="search"))
 if [i["kind"] for i in found.get("items", [])] != ["song"] * 16 + ["album"]:
