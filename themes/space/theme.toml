@@ -17,6 +17,7 @@ meters = "plain"     # plain | gradient | blocks
 ui = "Nunito"
 mono = "JetBrains Mono"
 size = 16
+# display = { name = "Bangers", size = 18 }   # another one for the bar, the titles and the lock screen clock
 
 [motion]
 style = "smooth"        # smooth | fast | sharp

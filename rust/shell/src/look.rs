@@ -26,6 +26,7 @@ pub struct Look {
     pub theme: Theme,
     pub settings: Prefs,
     ui: &'static str,
+    display: Option<&'static str>,
 }
 
 /// Corner size when it is round and when it is cut.
@@ -55,7 +56,8 @@ fn intern(name: &str) -> &'static str {
 impl Look {
     pub fn new(theme: Theme, settings: Prefs) -> Self {
         let ui = intern(&theme.fonts.ui);
-        Self { theme, settings, ui }
+        let display = theme.fonts.display.as_ref().map(|f| intern(&f.name));
+        Self { theme, settings, ui, display }
     }
 
     /// A panel color with the chosen transparency.
@@ -77,6 +79,16 @@ impl Look {
     pub fn label<'a>(&self, t: impl text::IntoFragment<'a>, size: f32, c: theme::Color, strong: bool) -> Text<'a> {
         let size = size * f32::from(self.theme.fonts.size) / 16.0;
         Text::new(t).size(size).font(self.font(strong)).color(color(c)).wrapping(text::Wrapping::None)
+    }
+
+    /// What goes in the bar, the titles and the clock of the lock screen, in the font the theme has for them, if it has one.
+    pub fn sign<'a>(&self, t: impl text::IntoFragment<'a>, size: f32, c: theme::Color, strong: bool) -> Text<'a> {
+        let (Some(name), Some(f)) = (self.display, &self.theme.fonts.display) else { return self.label(t, size, c, strong) };
+        // These come in one weight.
+        let font = Font { family: Family::Name(name), ..Font::DEFAULT };
+        // Letters like these come close together: with one space, the words do too.
+        let t = t.into_fragment().replace(' ', "  ");
+        Text::new(t).size(size * f32::from(f.size) / 16.0).font(font).color(color(c)).wrapping(text::Wrapping::None)
     }
 
     pub(crate) fn path(&self, r: Rectangle, f: Shape) -> Path {

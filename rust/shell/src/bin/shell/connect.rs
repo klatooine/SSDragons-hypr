@@ -163,7 +163,7 @@ fn row_of(n: &Net) -> String {
 
 fn head<'a>(i: &Shell, name: &'static str, on: Option<bool>, turn: fn(bool) -> Event) -> Piece<'a> {
     let (e, c) = (&i.e, &i.e.theme.colors);
-    row![e.label(name, 21.0, c.text, true), gap()].push(on.map(|on| on_off(i, on, Message::Link(turn(!on))))).align_y(Center).height(40).into()
+    row![e.sign(name, 21.0, c.text, true), gap()].push(on.map(|on| on_off(i, on, Message::Link(turn(!on))))).align_y(Center).height(40).into()
 }
 
 fn note<'a>(i: &Shell, text: impl Into<String>, alert: bool) -> Piece<'a> {

@@ -101,6 +101,16 @@ pub struct Fonts {
     pub ui: String,
     pub mono: String,
     pub size: u8,
+    /// Another one for the bar and the titles of the panels, where there is little to read.
+    #[serde(default)]
+    pub display: Option<Display>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Display {
+    pub name: String,
+    pub size: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -218,10 +228,14 @@ impl Theme {
                 return Err(Failure(format!("{field} is {value} and has to be between {min} and {max}.")));
             }
         }
+        let display = self.fonts.display.as_ref();
+        if let Some(size) = display.map(|f| f.size).filter(|s| !(10..=32).contains(s)) {
+            return Err(Failure(format!("fonts.display.size is {size} and has to be between 10 and 32.")));
+        }
         if v.active_border.len() > 4 {
             return Err("windows.active_border takes four colors at most.".into());
         }
-        for text in [&self.fonts.ui, &self.fonts.mono, &self.title] {
+        for text in [&self.fonts.ui, &self.fonts.mono, &self.title].into_iter().chain(display.map(|f| &f.name)) {
             if text.is_empty() || text.len() > 80 || text.chars().any(char::is_control) {
                 return Err("Font names and the title cannot be empty or that long.".into());
             }

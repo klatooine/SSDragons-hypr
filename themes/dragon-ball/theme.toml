@@ -1,0 +1,47 @@
+title = "Dragon Ball"
+order = 9
+logo = "logo.png"
+rotation = false      # among the random ones only if it is chosen in the settings
+
+[windows]
+corners = "round"
+size = 14
+border = 2
+gap = 12
+glow = 22
+active_border = ["#ff9a2e", "#4cc3ff"]   # the orange and the blue of the suit
+
+[bar]
+workspaces = "dots"
+meters = "gradient"
+
+[fonts]
+ui = "Nunito"
+mono = "JetBrains Mono"
+size = 16
+display = { name = "Bangers", size = 19 }   # the bar and the titles
+
+[motion]
+style = "fast"
+
+[colors]
+bar = "#0b1a33"
+panel = "#10223f"
+window = "#0c1b34"
+raised = "#1f3c68"
+line = "#35598f"
+edge = "#ff9a2e59"
+text = "#fff6e6"
+muted = "#b9cbe6"
+accent = "#ffa53d"
+second = "#5cc8ff"
+ink = "#2a1400"
+alert = "#ff6a6a"
+
+[terminal]
+normal = ["#17294a", "#ff6a6a", "#7fd67a", "#ffc04d", "#5cb4ff", "#ff8fd0", "#4fd8d8", "#dde6f4"]
+bright = ["#6482b0", "#ff9292", "#a5e8a0", "#ffd685", "#90cdff", "#ffb3e0", "#8aeaea", "#fff6e6"]
+
+[scene]
+base = "wallpapers/kame-house.jpg"
+mask = "scene/mask.png"

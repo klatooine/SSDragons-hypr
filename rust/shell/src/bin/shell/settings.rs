@@ -583,7 +583,7 @@ fn why(p: Problem) -> String {
 
 pub fn view(i: &Shell) -> Piece<'_> {
     let (e, c) = (&i.e, &i.e.theme.colors);
-    let mut sections = column![container(column![e.label(t("Settings"), 21.0, c.text, true), e.label(drg_core::NAME, 14.0, c.muted, false)].spacing(2)).padding(Padding { bottom: 10.0, left: 4.0, ..Padding::ZERO })].spacing(4).width(200);
+    let mut sections = column![container(column![e.sign(t("Settings"), 21.0, c.text, true), e.label(drg_core::NAME, 14.0, c.muted, false)].spacing(2)).padding(Padding { bottom: 10.0, left: 4.0, ..Padding::ZERO })].spacing(4).width(200);
     // Without a touchpad there is nothing to choose about it.
     for s in Section::ALL.into_iter().filter(|s| *s != Section::Touchpad || i.touchpad) {
         let (name, drawing) = s.name();
@@ -631,7 +631,7 @@ fn note<'a>(i: &Shell, text: impl Into<String>, alert: bool) -> Piece<'a> {
 }
 
 fn title<'a>(i: &Shell, name: &'static str) -> Piece<'a> {
-    i.e.label(name, 21.0, i.e.theme.colors.text, true).into()
+    i.e.sign(name, 21.0, i.e.theme.colors.text, true).into()
 }
 
 /// A name on the left and what is chosen on the right.

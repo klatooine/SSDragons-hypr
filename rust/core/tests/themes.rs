@@ -24,7 +24,7 @@ fn the_bundled_themes_load() {
     let (themes, failures) = theme::all(&paths(d.path())).unwrap();
     assert!(failures.is_empty(), "{failures:?}");
     let ids: Vec<_> = themes.iter().map(|t| t.id.as_str()).collect();
-    assert_eq!(ids, ["space", "neon", "matrix", "ember", "arctic", "de_dust", "supersonic", "blade-rainner", "picture"]);
+    assert_eq!(ids, ["space", "neon", "matrix", "ember", "arctic", "de_dust", "supersonic", "blade-rainner", "dragon-ball", "picture"]);
     for t in &themes {
         assert!(!wallpapers::of(t).is_empty(), "{} has no wallpapers", t.id);
         assert!(repo().join("art").join(&t.logo).is_file(), "{}: {} is missing", t.id, t.logo);
@@ -190,7 +190,7 @@ fn a_broken_theme_does_not_spoil_the_rest() {
     let good = fs::read_to_string(repo().join("themes/matrix/theme.toml")).unwrap();
     fs::write(r.private.join("broken/theme.toml"), good.replace("accent = \"#00ff41\"", "accent = \"green\"")).unwrap();
     let (themes, failures) = theme::all(&r).unwrap();
-    assert_eq!((themes.len(), failures.len()), (9, 1));
+    assert_eq!((themes.len(), failures.len()), (10, 1));
     assert!(failures[0].to_string().contains("broken"));
     assert!(Theme::parse(&good.replace("size = 0", "size = 99")).is_err());
 }
@@ -395,4 +395,14 @@ fn the_mouse_scroll_turns_around() {
     assert!(lua().contains("invert_mouse_scroll = true"), "it comes inverted");
     settings::update(&r, &["invert_mouse_scroll"], false).unwrap();
     assert!(lua().contains("invert_mouse_scroll = false"));
+}
+
+#[test]
+fn another_font_for_the_bar() {
+    let good = fs::read_to_string(repo().join("themes/dragon-ball/theme.toml")).unwrap();
+    let theme = Theme::parse(&good).unwrap();
+    let name = theme.fonts.display.unwrap().name;
+    assert!(repo().join(format!("fonts/{name}-Regular.ttf")).is_file());
+    assert!(Theme::parse(&good.replace(&format!("\"{name}\""), "\"\"")).is_err());
+    assert!(Theme::parse(&good.replace("size = 19", "size = 99")).is_err());
 }

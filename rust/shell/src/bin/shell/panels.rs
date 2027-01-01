@@ -346,7 +346,7 @@ pub fn toasts(i: &Shell) -> Piece<'_> {
 
 fn notices(i: &Shell) -> Piece<'_> {
     let (e, c) = (&i.e, &i.e.theme.colors);
-    let head = row![e.label(t("Notifications"), 21.0, c.text, true), gap()].push((!i.notices.is_empty()).then(|| small_button(i, t("Clear"), false, Message::ClearNotices))).align_y(Center);
+    let head = row![e.sign(t("Notifications"), 21.0, c.text, true), gap()].push((!i.notices.is_empty()).then(|| small_button(i, t("Clear"), false, Message::ClearNotices))).align_y(Center);
     let state = match i.quiet.until() {
         Some(s) => {
             let at = jiff::Timestamp::from_second(s).unwrap_or_default().to_zoned(i.now.time_zone().clone());
@@ -442,7 +442,7 @@ fn help(i: &Shell) -> Piece<'_> {
         columns[n] = std::mem::replace(&mut columns[n], column![]).push(g);
     }
     let [a, b] = columns;
-    column![e.label(t("Shortcuts"), 21.0, c.text, true), list(i, row![a, b].spacing(40).padding(Padding { right: 14.0, ..Padding::ZERO }), 700.0)].spacing(18).padding(28).into()
+    column![e.sign(t("Shortcuts"), 21.0, c.text, true), list(i, row![a, b].spacing(40).padding(Padding { right: 14.0, ..Padding::ZERO }), 700.0)].spacing(18).padding(28).into()
 }
 
 fn menu(i: &Shell) -> Piece<'_> {

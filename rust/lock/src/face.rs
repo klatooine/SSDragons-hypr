@@ -107,9 +107,9 @@ impl Face {
         }
         let (e, c) = (&self.e, &self.e.theme.colors);
         let a = &self.now;
-        let time = e.label(format!("{:02}:{:02}", a.hour(), a.minute()), 128.0, c.text, true);
+        let time = e.sign(format!("{:02}:{:02}", a.hour(), a.minute()), 128.0, c.text, true);
         let day = weekday(a.weekday().to_monday_zero_offset() as usize);
-        let date = e.label(tf("{}, {} {}", &[&day, &a.day(), &month(a.month() as usize - 1)]), 22.0, c.text, false);
+        let date = e.sign(tf("{}, {} {}", &[&day, &a.day(), &month(a.month() as usize - 1)]), 22.0, c.text, false);
 
         let dots: Element<'a, M> = match (self.secret.letters(), self.phase) {
             (_, Phase::Checking) => e.label(t("One moment…"), 17.0, c.muted, false).into(),
@@ -149,5 +149,5 @@ pub fn fonts() -> Vec<std::borrow::Cow<'static, [u8]>> {
     macro_rules! fonts {
         ($($f:literal),*) => { vec![$(include_bytes!(concat!("../../../fonts/", $f)).as_slice().into()),*] };
     }
-    fonts!("Nunito-600.ttf", "Nunito-700.ttf", "ChakraPetch-SemiBold.ttf", "ChakraPetch-Bold.ttf", "JetBrainsMono-500.ttf", "JetBrainsMono-700.ttf")
+    fonts!("Nunito-600.ttf", "Nunito-700.ttf", "ChakraPetch-SemiBold.ttf", "ChakraPetch-Bold.ttf", "JetBrainsMono-500.ttf", "JetBrainsMono-700.ttf", "Bangers-Regular.ttf")
 }

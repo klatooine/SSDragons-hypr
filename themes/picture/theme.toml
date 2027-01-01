@@ -1,5 +1,5 @@
 title = "Your wallpaper"
-order = 8
+order = 10
 logo = "logo.png"
 rotation = false        # among the random ones only if it is chosen in the settings
 from_wallpaper = true   # the colors below are only for when the picture cannot be read

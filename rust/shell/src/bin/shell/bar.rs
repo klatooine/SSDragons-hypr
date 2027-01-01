@@ -29,7 +29,7 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
     let button = |drawing: &'static [u8], extra: Option<String>, m: Message| -> Piece<'_> {
         let mut cells = row![icon(drawing, 19.0, color(c.text))].spacing(6).align_y(Center);
         if let Some(t) = extra {
-            cells = cells.push(e.label(t, size, c.text, false));
+            cells = cells.push(e.sign(t, size, c.text, false));
         }
         let inner = container(cells).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0);
         container(e.piece(SMALL).hover(color(c.raised)).on_press(m).around(inner)).center_y(BAR_HEIGHT as f32).into()
@@ -64,14 +64,14 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
         }
     }
     if let Some((text, to)) = power_button(i) {
-        let inner = container(e.label(text, size, c.accent, false)).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0);
+        let inner = container(e.sign(text, size, c.accent, false)).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0);
         data = data.push(e.piece(SMALL).hover(color(c.raised)).on_press(to).around(inner));
     }
 
     let left = row![button(ico::HOME, None, Message::Toggle(Panel::Launcher)), slots, data].spacing(8).align_y(Center);
 
     let time = format!("{} {} {}  {:02}:{:02}", weekday(weekday_index(i.now.date())).chars().take(3).collect::<String>(), i.now.day(), month(i.now.month() as usize - 1).chars().take(3).collect::<String>(), i.now.hour(), i.now.minute());
-    let time = e.piece(SMALL).hover(color(c.raised)).on_press(Message::Toggle(Panel::Calendar)).around(container(e.label(time, 16.0, c.text, true)).padding([0, 12]).center_y(BAR_HEIGHT as f32 - 10.0));
+    let time = e.piece(SMALL).hover(color(c.raised)).on_press(Message::Toggle(Panel::Calendar)).around(container(e.sign(time, 16.0, c.text, true)).padding([0, 12]).center_y(BAR_HEIGHT as f32 - 10.0));
 
     let s = i.sound.output;
     let title = i.now_playing.as_ref().filter(|s| s.playing && !narrow).map(|s| s.title.chars().take(22).collect::<String>());
@@ -97,7 +97,7 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
         .push(i.pulse.headset.map(|(p, _)| button(ico::HEADPHONES, Some(format!("{p}")), Message::Toggle(Panel::Sound))))
         .push(i.recording.as_ref().map(|r| {
             let seconds = (i.time().timestamp().as_second() - r.since).max(0);
-            let cells = row![icon(ico::STOP, 19.0, color(c.alert)), e.label(format!("{}:{:02}", seconds / 60, seconds % 60), size, c.alert, true)].spacing(6).align_y(Center);
+            let cells = row![icon(ico::STOP, 19.0, color(c.alert)), e.sign(format!("{}:{:02}", seconds / 60, seconds % 60), size, c.alert, true)].spacing(6).align_y(Center);
             let inner = container(cells).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0);
             e.piece(SMALL).hover(color(c.raised)).on_press(Message::Session(&["drg", "capture", "record"])).around(inner)
         }))
@@ -108,7 +108,7 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
     right = right.push(i.camera.as_ref().map(|cam| {
         let col = if cam.users.is_empty() { color(if cam.on { c.text } else { c.muted }).scale_alpha(if cam.on { 1.0 } else { 0.7 }) } else { color(c.alert) };
         let who = cam.users.first().map(|u| if cam.users.len() > 1 { format!("{} +{}", short(u), cam.users.len() - 1) } else { short(u) });
-        let cells = row![icon(if cam.on || !cam.users.is_empty() { ico::CAMERA } else { ico::CAMERA_OFF }, 19.0, col)].push(who.map(|w| e.label(w, size, c.alert, true))).spacing(6).align_y(Center);
+        let cells = row![icon(if cam.on || !cam.users.is_empty() { ico::CAMERA } else { ico::CAMERA_OFF }, 19.0, col)].push(who.map(|w| e.sign(w, size, c.alert, true))).spacing(6).align_y(Center);
         let to = if cam.users.is_empty() { Message::SwitchCamera(!cam.on) } else { Message::Settings(Section::Privacy) };
         e.piece(SMALL).hover(color(c.raised)).on_press(to).around(container(cells).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0))
     }));
@@ -131,7 +131,7 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
     }));
     right = right.push(i.pulse.battery.map(|(p, plugged)| {
         let col = if p <= 15 && !plugged { c.alert } else { c.text };
-        let cells = row![icon(if plugged { ico::BOLT } else { ico::BATTERY }, 19.0, color(col)), e.label(format!("{p}%"), size, col, false)].spacing(6).align_y(Center);
+        let cells = row![icon(if plugged { ico::BOLT } else { ico::BATTERY }, 19.0, color(col)), e.sign(format!("{p}%"), size, col, false)].spacing(6).align_y(Center);
         let inner = container(cells).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0);
         e.piece(SMALL).hover(color(c.raised)).on_press(Message::Toggle(Panel::Battery)).around(inner)
     }));
@@ -146,7 +146,7 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
         .push(button(ico::POWER, None, Message::Toggle(Panel::Power)));
 
     let weather = i.weather.as_ref().map(|w| {
-        let cells = row![icon(drawing(w.sky, w.day), 19.0, color(c.text)), e.label(degrees(w.temp), 16.0, c.text, true)].spacing(6).align_y(Center);
+        let cells = row![icon(drawing(w.sky, w.day), 19.0, color(c.text)), e.sign(degrees(w.temp), 16.0, c.text, true)].spacing(6).align_y(Center);
         e.piece(SMALL).hover(color(c.raised)).on_press(Message::Toggle(Panel::Weather)).around(container(cells).padding([0, 10]).center_y(BAR_HEIGHT as f32 - 10.0))
     });
     let time = row![time].push(weather).align_y(Center);
@@ -173,7 +173,7 @@ fn workspace(i: &Shell, n: i64) -> Piece<'_> {
     let wallpaper = if active { c.accent } else if occupied { c.muted } else { c.line };
     let mark: Piece<'_> = match e.theme.bar.workspaces {
         Drawing::Numbers => {
-            let number = e.label(n.to_string(), 15.0, if active { c.ink } else if occupied { c.text } else { c.muted }, active);
+            let number = e.sign(n.to_string(), 15.0, if active { c.ink } else if occupied { c.text } else { c.muted }, active);
             let p = e.piece(SMALL).fill(if active { color(c.accent) } else { Color::TRANSPARENT });
             p.around(container(number).center_x(24).center_y(24))
         }

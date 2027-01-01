@@ -80,10 +80,11 @@ wallpaper and the screensaver.
 | de_dust | cut | dust, lamps and a bomb being defused |
 | Supersonic Dragons | cut | a synthwave grid and sonic booms |
 | Blade Rainner | round | rain and fog on a street at night |
+| Dragon Ball | round | the Kame House by day and by night, and a golden cloud that flies past |
 | Your wallpaper | round | takes its colors from any picture you choose |
 
 <details>
-<summary>Screenshots of Matrix, de_dust, Blade Rainner and Arctic</summary>
+<summary>Screenshots of Matrix, de_dust, Blade Rainner, Arctic and Dragon Ball</summary>
 
 | | |
 |---|---|
@@ -91,6 +92,8 @@ wallpaper and the screensaver.
 | **Matrix** | **de_dust** |
 | ![Blade Rainner theme with Settings open](art/screenshots/blade-rainner.jpg) | ![Arctic theme with Settings open](art/screenshots/arctic.jpg) |
 | **Blade Rainner** | **Arctic** |
+| ![Dragon Ball theme with Settings open](art/screenshots/dragon-ball.jpg) | ![Dragon Ball theme at night, with the golden cloud](art/screenshots/dragon-ball-night.jpg) |
+| **Dragon Ball** | **Dragon Ball**, at night |
 
 </details>
 
