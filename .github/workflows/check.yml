@@ -32,6 +32,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y shellcheck lua5.4 gnupg
       - run: shellcheck -x install.sh tests/*.sh system/*.sh system/claude-desktop/build.sh hypr/scripts/*.sh
       - run: for f in hypr/*.lua hypr/hosts/*.lua; do luac5.4 -p "$f"; done
+      - run: lua5.4 tests/shortcuts.lua
       - run: ./tests/installer.sh
       # Ubuntu keeps modprobe elsewhere.
       - run: sudo ln -sf /usr/sbin/modprobe /usr/bin/modprobe

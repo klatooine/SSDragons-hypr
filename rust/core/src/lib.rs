@@ -22,6 +22,7 @@ pub mod night;
 pub mod palette;
 pub mod paths;
 pub mod settings;
+pub mod shortcuts;
 pub mod sun;
 pub mod system;
 pub mod theme;
