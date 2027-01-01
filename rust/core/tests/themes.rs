@@ -91,6 +91,30 @@ fn several_wallpapers_per_theme() {
 }
 
 #[test]
+fn wallpapers_take_turns() {
+    use std::time::{Duration, Instant};
+    let d = tempfile::tempdir().unwrap();
+    let r = paths(d.path());
+    let (themes, _) = theme::all(&r).unwrap();
+    let (neon, matrix) = (&themes[1], &themes[2]);
+    let (start, mut turn) = (Instant::now(), wallpapers::Turn::default());
+    let at = |minutes: u64| start + Duration::from_secs(minutes * 60);
+    // Nobody asked for it.
+    let mut a = Prefs::load(&r).unwrap();
+    assert!(!turn.is_over(neon, &a, at(0)) && !turn.is_over(neon, &a, at(600)));
+    a = settings::update(&r, &["wallpaper_every"], 15).unwrap();
+    assert!(!turn.is_over(neon, &a, at(600)) && !turn.is_over(neon, &a, at(614)));
+    assert!(turn.is_over(neon, &a, at(615)));
+    // Once, even if nothing came of it.
+    assert!(!turn.is_over(neon, &a, at(616)));
+    // One chosen by hand, or another theme, gets its whole time.
+    a = settings::update(&r, &["wallpapers", "neon"], "tokyo-2.jpg").unwrap();
+    assert!(!turn.is_over(neon, &a, at(629)) && !turn.is_over(neon, &a, at(643)));
+    assert!(!turn.is_over(matrix, &a, at(644)) && turn.is_over(matrix, &a, at(659)));
+    assert!(settings::update(&r, &["wallpaper_every"], 7).is_err());
+}
+
+#[test]
 fn new_wallpapers_reach_an_old_folder() {
     let d = tempfile::tempdir().unwrap();
     let r = paths(d.path());

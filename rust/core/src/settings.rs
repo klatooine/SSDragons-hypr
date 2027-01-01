@@ -90,6 +90,9 @@ pub const GESTURES: [(&str, &str); 6] = [("three_up", "apps"), ("three_down", "w
 /// What they can do.
 pub const GESTURE_JOBS: [&str; 10] = ["nothing", "apps", "workspaces", "launcher", "terminal", "maximize", "fullscreen", "close", "notices", "settings"];
 
+/// Minutes offered for each wallpaper, when they take turns. 0: they do not.
+pub const WALLPAPER_EVERY: [u16; 3] = [0, 15, 30];
+
 /// What the person chooses. An empty file is fine: everything has a default.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -101,6 +104,8 @@ pub struct Prefs {
     pub theme: String,
     pub boot_theme: OnBoot,
     pub boot_wallpaper: OnBoot,
+    /// Minutes until the next wallpaper of the same theme: 15 or 30. 0: it stays.
+    pub wallpaper_every: u16,
     /// Which themes take part in the random one, if not as each theme says.
     pub rotation: BTreeMap<String, bool>,
     /// From 0 (opaque) to 40.
@@ -155,6 +160,7 @@ impl Default for Prefs {
             theme: "space".into(),
             boot_theme: OnBoot::Random,
             boot_wallpaper: OnBoot::Random,
+            wallpaper_every: 0,
             rotation: BTreeMap::new(),
             transparency: 14,
             blur: true,
@@ -205,6 +211,9 @@ impl Prefs {
         }
         if !LOCK_AFTER.contains(&a.lock_after) {
             return Err("lock_after has to be 0, 5 or 10 minutes.".into());
+        }
+        if !WALLPAPER_EVERY.contains(&a.wallpaper_every) {
+            return Err("wallpaper_every has to be 0, 15 or 30 minutes.".into());
         }
         if !(50..=200).contains(&a.animation_speed) {
             return Err("animation_speed has to be between 50 and 200.".into());
