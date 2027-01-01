@@ -33,6 +33,7 @@ BOOT_IMAGE=/usr/local/lib/drg/boot-image.sh
 FIREWALL_POLICY=/usr/share/polkit-1/actions/com.ssdragons.drg.policy
 CAMERA=/usr/local/lib/drg/camera.sh
 CAMERA_RULES=/etc/udev/rules.d/72-drg-camera.rules
+MOUSE_RULES=/etc/udev/rules.d/72-drg-mouse.rules
 WAKE_CPUS_CONF=/etc/systemd/system/systemd-suspend.service.d/drg-wake-cpus.conf
 BINARIES=(drg drg-shell drg-scene drg-lock drg-greeter)
 
@@ -621,6 +622,7 @@ services() {
   [[ -e /etc/systemd/system/multi-user.target.wants/iwd.service ]] || try NetworkManager root systemctl enable NetworkManager.service
   try "$(t "Network folders")" network_folders
   webcam
+  try "$(t "Mouse")" mouse
   wifi_sleep
   fast_wake
 }
@@ -659,6 +661,14 @@ webcam() {
   if ((!before)) && { has_facetimehd || compgen -G "$SYS/class/video4linux/video*" >/dev/null; }; then
     note "$(t "The webcam is off until you switch it on, with the camera in the bar or in Settings, Privacy.")"
   fi
+}
+
+# So that the DPI and the polling rate of a Logitech Superlight can be chosen without being root.
+mouse() {
+  put 644 "$REPO/system/72-drg-mouse.rules" "$MOUSE_RULES" || return 1
+  root udevadm control --reload || return 1
+  # The one that is already plugged in, too.
+  root udevadm trigger --action=change --subsystem-match=hidraw
 }
 
 # facetimehd: builds itself again for each new kernel, so it needs the headers of all of them.
@@ -1404,10 +1414,10 @@ uninstall() {
   done
   root rm -f "$WAKE_CPUS_CONF" "$FIREWALL_POLICY"
   # Without the rule, and with a look at each camera, they work again.
-  root rm -f "$CAMERA_RULES" /etc/systemd/system/drg-camera.service
+  root rm -f "$CAMERA_RULES" "$MOUSE_RULES" /etc/systemd/system/drg-camera.service
   root rm -rf /run/drg-camera
   root udevadm control --reload || true
-  root udevadm trigger --action=change --subsystem-match=video4linux --subsystem-match=media || true
+  root udevadm trigger --action=change --subsystem-match=video4linux --subsystem-match=media --subsystem-match=hidraw || true
   if grep -qs "$SHARE" /etc/greetd/config.toml; then
     root systemctl disable greetd.service
     put_back /etc/greetd/config.toml

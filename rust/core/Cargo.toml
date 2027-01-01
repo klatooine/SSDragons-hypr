@@ -13,7 +13,7 @@ serde_json = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 toml = "1"
 toml_edit = "0.25"
-rustix = { version = "1", features = ["fs", "param", "termios"] }
+rustix = { version = "1", features = ["event", "fs", "param", "termios"] }
 nvml-wrapper = "0.13"
 rrule = { version = "0.14", default-features = false }
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }

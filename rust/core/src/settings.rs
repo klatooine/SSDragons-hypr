@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fs, io::ErrorKind};
 use serde::Deserialize;
 use toml_edit::{DocumentMut, Item, Table, value};
 
-use crate::{Failure, Res, at, equalizer::{self, Equalizer, Gains}, paths::{self, Paths}, shortcuts::Keys, theme::Theme};
+use crate::{Failure, Res, at, equalizer::{self, Equalizer, Gains}, mouse::{self, Choice}, paths::{self, Paths}, shortcuts::Keys, theme::Theme};
 
 /// What happens with the theme, or with its wallpaper, when the computer boots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -138,6 +138,9 @@ pub struct Prefs {
     pub swap_mac_keys: bool,
     /// The page follows the finger on the wheel. The touchpad always does.
     pub invert_mouse_scroll: bool,
+    /// The DPI and the polling rate of the mice that let drg choose them, by their `id` in
+    /// mouse.rs. Without it, the profile kept in the mouse decides.
+    pub mice: BTreeMap<String, Choice>,
     /// Of the ones in `GESTURES`, those that were changed.
     pub gestures: BTreeMap<String, String>,
     /// The keys of the actions that were changed, by their name in hypr/shortcuts.lua:
@@ -182,6 +185,7 @@ impl Default for Prefs {
             equalizer_bands: [0.0; equalizer::BANDS.len()],
             swap_mac_keys: false,
             invert_mouse_scroll: true,
+            mice: BTreeMap::new(),
             gestures: BTreeMap::new(),
             shortcuts: BTreeMap::new(),
             security_updates: true,
@@ -256,6 +260,9 @@ impl Prefs {
                 let names = GESTURES.map(|(g, _)| g).join(", ");
                 return Err(Failure(format!("gestures: \"{name} = {job}\" is not right. They are {names}, and each one can do: {}.", GESTURE_JOBS.join(", "))));
             }
+        }
+        if let Some((name, _)) = a.mice.iter().find(|(_, m)| !mouse::DPI.contains(&m.dpi) || !mouse::RATES.contains(&m.rate)) {
+            return Err(Failure(format!("mice: \"{name}\" needs a dpi from {} to {} and a rate that is one of {}.", mouse::DPI.start(), mouse::DPI.end(), mouse::RATES.map(|r| r.to_string()).join(", "))));
         }
         // One that no longer exists does nothing: an update may drop an action.
         if let Some((name, keys)) = a.shortcuts.iter().find(|(_, k)| !k.is_empty() && Keys::parse(k).is_none()) {
@@ -352,6 +359,22 @@ pub fn set_shortcuts(paths: &Paths, changes: &[(String, Option<String>)]) -> Res
                 Some(k) => drop(all.insert(name, value(k.as_str()))),
                 None => drop(all.remove(name)),
             }
+        }
+        Ok(())
+    })
+}
+
+/// `None`: back to the profile kept in the mouse.
+pub fn set_mouse(paths: &Paths, model: &str, choice: Option<Choice>) -> Res<Prefs> {
+    edit(paths, |doc| {
+        let all = doc.entry("mice").or_insert(Item::Table(Table::new()));
+        let all = all.as_table_like_mut().ok_or("\"mice\" has to be a section.")?;
+        all.remove(model);
+        if let Some(c) = choice {
+            let mut t = toml_edit::InlineTable::new();
+            t.insert("dpi", i64::from(c.dpi).into());
+            t.insert("rate", i64::from(c.rate).into());
+            all.insert(model, value(t));
         }
         Ok(())
     })

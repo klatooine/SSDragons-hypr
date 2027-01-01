@@ -400,6 +400,19 @@ fn the_mouse_scroll_turns_around() {
 }
 
 #[test]
+fn the_mouse_keeps_what_was_chosen() {
+    use drg_core::mouse::Choice;
+    let d = tempfile::tempdir().unwrap();
+    let r = paths(d.path());
+    let want = Choice { dpi: 800, rate: 2000 };
+    settings::set_mouse(&r, "superlight-2", Some(want)).unwrap();
+    assert_eq!(Prefs::load(&r).unwrap().mice.get("superlight-2"), Some(&want));
+    assert!(settings::set_mouse(&r, "superlight-2", Some(Choice { rate: 300, ..want })).is_err());
+    assert!(settings::set_mouse(&r, "superlight-2", Some(Choice { dpi: 1, ..want })).is_err());
+    assert!(settings::set_mouse(&r, "superlight-2", None).unwrap().mice.is_empty());
+}
+
+#[test]
 fn another_font_for_the_bar() {
     let good = fs::read_to_string(repo().join("themes/dragon-ball/theme.toml")).unwrap();
     let theme = Theme::parse(&good).unwrap();

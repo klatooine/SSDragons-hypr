@@ -20,6 +20,7 @@ pub mod generate;
 pub mod gtk;
 pub mod hello;
 pub mod i18n;
+pub mod mouse;
 pub mod night;
 pub mod palette;
 pub mod paths;

@@ -131,6 +131,11 @@ check "off, there is no mark" no test -e "$work/camera/on"
 ln -s /dev/video0 "$work/proc/11/fd/7"
 check "whoever had it open loses it, and only that one" replugged
 
+# ── The mouse ──
+MOUSE_RULES="$work/72-drg-mouse.rules"; : >"$CALLS"
+mouse; check "installs the rule of the mouse and applies it to the one that is plugged in" test "$(grep -cE "^sudo (install -D -o root -g root -m 644 $repo/system/72-drg-mouse.rules $MOUSE_RULES|udevadm control --reload|udevadm trigger --action=change --subsystem-match=hidraw)$" "$CALLS")" = 3
+check "which opens only some mice, never every device of Logitech" no grep -vE '^#|^$|^(ACTION|SUBSYSTEM|LABEL)|^KERNELS=="0003:046D:[0-9A-F]{4}\.\*\|0003:046D:[0-9A-F]{4}\.\*", TAG\+="uaccess"$' "$repo/system/72-drg-mouse.rules"
+
 # ── Answers ──
 YES=1 DRG_LANGUAGE=es KEYBOARD=es CHOSEN_TOOLS="vim fzf" CHOSEN_APPS="" OPEN_PDF=papers
 save_answers

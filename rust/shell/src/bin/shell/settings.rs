@@ -2,6 +2,7 @@
 
 mod firewall;
 pub mod health;
+mod mouse;
 mod printers;
 mod shortcuts;
 mod startup;
@@ -234,6 +235,7 @@ pub struct State {
     /// The one that has just been loaded.
     done: Option<PathBuf>,
     printers: printers::State,
+    mouse: mouse::State,
     pub keys: shortcuts::State,
     firewall: firewall::State,
     health: health::State,
@@ -254,6 +256,7 @@ impl State {
         (self.typed, self.cities, self.failed) = (String::new(), None, None);
         (self.password, self.file, self.done) = (String::new(), None, None);
         self.printers.closed();
+        self.mouse.closed();
         self.keys.closed();
         self.firewall.closed();
         self.health.closed();
@@ -303,6 +306,7 @@ pub enum Event {
     File(PathBuf),
     Password(String),
     Printers(printers::Event),
+    Mouse(mouse::Event),
     Shortcuts(shortcuts::Event),
     Firewall(firewall::Event),
     Health(health::Event),
@@ -559,6 +563,7 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
             return iced::widget::operation::focus("password");
         }
         Event::Shortcuts(e) => return shortcuts::update(i, e),
+        Event::Mouse(e) => return mouse::update(i, e),
         Event::Printers(e) => return printers::update(&mut s.printers, e),
         Event::Firewall(e) => return firewall::update(&mut s.firewall, i.open.is_some(), e),
         Event::Health(e) => return health::update(&mut s.health, e),
@@ -598,6 +603,7 @@ pub fn look_for(i: &Shell, section: Section) -> Task<Message> {
         Section::Certificate => look_for_certificates(),
         Section::Startup => startup::look(&i.paths),
         Section::Firewall => firewall::look(),
+        Section::Keyboard => mouse::look(),
         Section::Apps => webapps::look(),
         Section::Health => health::look(),
         _ => Task::none(),
@@ -953,6 +959,7 @@ fn keyboard(i: &Shell) -> Piece<'_> {
     }
     all = all.push(switch(i, t("Invert the mouse scroll"), a.invert_mouse_scroll, Message::Save(Setting::Flag("invert_mouse_scroll", !a.invert_mouse_scroll))));
     all = all.push(note(i, t("The page follows your finger on the wheel, as on a phone. The touchpad stays as it is."), false));
+    all = all.push(mouse::view(i));
     let hits = chosen_first(&now.layouts, |(code, _)| *code == a.keyboard, |(code, name)| format!("{code} {name}"), &i.set.typed);
     let first = hits.first().map_or(Message::Nothing, |(code, _)| Message::Save(Setting::Word("keyboard", code.clone())));
     let rows = hits.into_iter().map(|(code, name)| choice(i, name.clone(), code.clone(), *code == a.keyboard, Message::Save(Setting::Word("keyboard", code.clone()))));

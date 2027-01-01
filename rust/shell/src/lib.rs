@@ -7,6 +7,7 @@ pub mod clips;
 pub mod scene;
 pub mod look;
 pub mod icons;
+pub mod mouse;
 pub mod music;
 pub mod names;
 pub mod overview;

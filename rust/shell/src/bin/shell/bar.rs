@@ -97,6 +97,12 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
     right = right
         .push(i.game.then(|| button(ico::GAMEPAD, None, Message::Game)))
         .push(i.pulse.headset.map(|(p, _)| button(ico::HEADPHONES, Some(format!("{p}")), Message::Toggle(Panel::Sound))))
+        .push(i.mouse.map(|m| {
+            let col = if m.percent <= 15 && !m.charging { warning } else { c.text };
+            let cells = row![icon(ico::MOUSE, 19.0, color(col)), e.sign(format!("{}%", m.percent), size, col, false)].push(m.charging.then(|| icon(ico::BOLT, 15.0, color(col)))).spacing(6).align_y(Center);
+            let inner = container(cells).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0);
+            e.piece(SMALL).hover(color(c.raised)).on_press(Message::Settings(Section::Keyboard)).around(inner)
+        }))
         .push(i.recording.as_ref().map(|r| {
             let seconds = (i.time().timestamp().as_second() - r.since).max(0);
             let cells = row![icon(ico::STOP, 19.0, color(warning)), e.sign(format!("{}:{:02}", seconds / 60, seconds % 60), size, warning, true)].spacing(6).align_y(Center);

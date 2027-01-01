@@ -12,7 +12,8 @@ use std::{
 use drg_core::{
     Failure, Res,
     apply::{apply, load, run_quiet, tell},
-    boot, bootimage::{self, Failed}, calc, camera, capture, equalizer::Equalizer, gallery, game, hello, i18n, night,
+    boot, bootimage::{self, Failed}, calc, camera, capture, equalizer::Equalizer, gallery, game, hello, i18n, mouse, night,
+    mouse::Choice,
     paths::{self, Paths},
     settings::{self, Prefs},
     shortcuts::{self, Action, Keys},
@@ -48,6 +49,10 @@ Look
   drg mac-keys on|off             swaps the º and < keys of a Mac
   drg mouse-scroll inverted|normal
                                   inverted follows your finger, as on a phone
+  drg mouse                       the DPI, the polling rate and the battery of a Logitech Superlight
+  drg mouse dpi <number>
+  drg mouse rate <hertz>          125, 250, 500, 1000 and, in the Superlight 2, up to 8000
+  drg mouse default               leaves it as the profile kept in the mouse says
   drg gesture                     what each swipe on the touchpad does
   drg gesture <which> <what>      changes it: drg gesture three_up apps
   drg shortcut                    the shortcuts that can be changed
@@ -109,6 +114,18 @@ fn run(args: &[&str]) -> Res<ExitCode> {
         _ => with_paths(&Paths::from_env()?, args)?,
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn the_mouse() -> Res<mouse::Seen> {
+    Ok(mouse::look().ok_or("There is no mouse here that drg can change: they are the Logitech Superlight, the Superlight 2 and the G Pro Wireless.")??)
+}
+
+/// First in the mouse: what it does not accept is not kept.
+fn choose_mouse(paths: &Paths, model: &mouse::Model, choice: Option<Choice>) -> Res<()> {
+    mouse::put(model, choice)?;
+    settings::set_mouse(paths, model.id, choice)?;
+    let _ = tell("shell", "reload");
+    Ok(())
 }
 
 fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
@@ -261,6 +278,27 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
         ["keyboard", which] => set("keyboard", (*which).into())?,
         ["mac-keys", on @ ("on" | "off")] => set("swap_mac_keys", (*on == "on").into())?,
         ["mouse-scroll", way @ ("inverted" | "normal")] => set("invert_mouse_scroll", (*way == "inverted").into())?,
+        ["mouse"] => {
+            let seen = the_mouse()?;
+            println!("{}\n{} DPI\n{} Hz, of {}", seen.model.name, seen.now.dpi, seen.now.rate, seen.rates.iter().map(u16::to_string).collect::<Vec<_>>().join(", "));
+            if let Some(b) = mouse::battery() {
+                println!("{}%{}", b.percent, if b.charging { ", charging" } else { "" });
+            }
+            println!("{}", if seen.by_itself { "As the profile kept in the mouse says." } else { "As chosen here." });
+        }
+        ["mouse", "default"] => choose_mouse(paths, the_mouse()?.model, None)?,
+        ["mouse", "dpi", n] => {
+            let (seen, want) = (the_mouse()?, n.parse::<u32>().map_err(|_| Failure::from("The DPI is a number, such as 800."))?);
+            let dpi = seen.dpis.nearest(want.min(u16::MAX.into()) as u16).ok_or("This mouse does not say which DPI it has.")?;
+            choose_mouse(paths, seen.model, Some(Choice { dpi, ..seen.now }))?;
+            println!("{dpi} DPI");
+        }
+        ["mouse", "rate", n] => {
+            let seen = the_mouse()?;
+            let rate = seen.rates.iter().copied().find(|r| r.to_string() == *n);
+            let rate = rate.ok_or_else(|| Failure(format!("This mouse, as it is connected now, has: {}.", seen.rates.iter().map(u16::to_string).collect::<Vec<_>>().join(", "))))?;
+            choose_mouse(paths, seen.model, Some(Choice { rate, ..seen.now }))?;
+        }
         ["gesture"] => {
             for (name, job) in Prefs::load(paths)?.gestures() {
                 println!("{name:<12} {job}");

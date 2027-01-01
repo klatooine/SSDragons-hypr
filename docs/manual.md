@@ -110,6 +110,31 @@ The mouse wheel comes inverted, as on a phone. The installer asks, and Settings,
 
 If a Mac has the `º` and `<` keys swapped, the same section swaps them back, only for the Apple keyboard.
 
+### Logitech Superlight
+
+The battery of a wireless mouse is in the bar, next to the notifications, while the mouse is on. This
+works with any mouse whose battery Linux can read.
+
+On the Logitech Pro X Superlight, the Superlight 2 and the G Pro Wireless, Settings, Keys and mouse, also
+has the DPI and the polling rate. It only lists what the mouse supports as it is connected.
+
+![Settings, Keys and mouse, with a Superlight 2](../art/screenshots/mouse.jpg)
+
+| Command | |
+|---|---|
+| `drg mouse` | what the mouse has now |
+| `drg mouse dpi 800` | change the DPI |
+| `drg mouse rate 1000` | change the polling rate, in Hz |
+| `drg mouse default` | go back to the profile stored in the mouse |
+
+drg does not write to the memory of the mouse. It keeps your values in `~/.config/drg/settings.toml` and
+applies them each time the mouse wakes up. While they apply, the profile stored in the mouse is off,
+including any buttons you changed in G HUB.
+
+It needs no other program. Do not use it together with Solaar or Piper: both change the same values.
+Through the receiver of the Superlight 2 (`046d:c54d`) it needs a kernel that supports it; with an older
+one, use the cable.
+
 ## Shortcuts
 
 `Super + H` lists them. To change one, open Settings, Shortcuts, click it and press the new keys: a letter,

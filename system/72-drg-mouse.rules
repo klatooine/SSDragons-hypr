@@ -1,0 +1,11 @@
+# Lets whoever is at the computer change the DPI and the polling rate of these mice, and of no
+# other device: what a keyboard writes goes through the same kind of file, and through the
+# receiver too, so neither is opened. The same ones are in rust/core/src/mouse.rs.
+# Before 73-seat-late.rules, which is the one that gives the permission.
+ACTION=="remove", GOTO="drg_mouse_end"
+SUBSYSTEM!="hidraw", GOTO="drg_mouse_end"
+# Through the receiver, and with the cable
+KERNELS=="0003:046D:4079.*|0003:046D:C088.*", TAG+="uaccess"
+KERNELS=="0003:046D:4093.*|0003:046D:C094.*", TAG+="uaccess"
+KERNELS=="0003:046D:40A9.*|0003:046D:C09B.*", TAG+="uaccess"
+LABEL="drg_mouse_end"

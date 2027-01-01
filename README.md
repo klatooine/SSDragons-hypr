@@ -146,6 +146,9 @@ the workspaces. The vertical swipes and the four-finger ones [can be changed](do
 Settings, Applications, also turns web pages into applications, such as Apple Music: they
 [open with Firefox, without tabs or address bar](docs/manual.md#web-pages-as-applications).
 
+With a Logitech Superlight or Superlight 2, Settings, Keys and mouse, also has its
+[DPI and polling rate](docs/manual.md#logitech-superlight), and the bar its battery.
+
 Most settings are also commands, such as `drg night-light sun` or `drg equalizer rock`. `drg help` lists them.
 
 ## Architecture
