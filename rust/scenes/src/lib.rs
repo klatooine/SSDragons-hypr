@@ -59,10 +59,16 @@ fn scene(p: vec2f, px: vec2f) -> vec3f {
     return c * (1. - .45 * smoothstep(.4, .85, far));
 }";
 
+/// Whether its scene is made of the wallpaper in view.
+pub fn follows_picture(theme: &Theme) -> bool {
+    theme.from_wallpaper || theme.scene.is_none()
+}
+
 impl Material {
-    /// What the screensaver plays with these settings.
+    /// What the screensaver plays with these settings. A theme without a scene of its own gets
+    /// its wallpaper brought to life.
     pub fn now(theme: &Theme, prefs: &Prefs) -> Res<Option<Self>> {
-        match wallpapers::current(theme, prefs).filter(|_| theme.from_wallpaper) {
+        match wallpapers::current(theme, prefs).filter(|_| follows_picture(theme)) {
             Some(w) => Ok(Some(Self { code: DRIFTING.into(), ..Self::still(&w.path)? })),
             None => Self::of(theme),
         }
@@ -219,6 +225,16 @@ fn texture(gpu: &wgpu::Device, queue: &wgpu::Queue, picture: &image::RgbaImage, 
 mod tests {
     use super::*;
     use wgpu::naga::{front::wgsl, valid::{Capabilities, ValidationFlags, Validator}};
+
+    /// The themes of other people cannot bring a scene.
+    #[test]
+    fn without_a_scene_the_wallpaper_moves() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes/space");
+        let text = fs::read_to_string(dir.join("theme.toml")).unwrap();
+        let theme = Theme { dirs: vec![dir], scene: None, ..Theme::parse(&text).unwrap() };
+        let m = Material::now(&theme, &Prefs::default()).unwrap().unwrap();
+        assert!(m.moves() && m.code == DRIFTING);
+    }
 
     /// A scene with a mistake would leave the screen black: this finds it without a graphics card.
     #[test]

@@ -4,7 +4,7 @@
 
 use std::{process::ExitCode, time::Duration};
 
-use scenes::Material;
+use scenes::{Material, follows_picture};
 use iced::{Element, Event, Length, Subscription, Task, event, widget::{Stack, shader}, window};
 use iced_layershell::{
     daemon,
@@ -69,7 +69,7 @@ fn current_wallpaper() -> Res<(Material, String)> {
     // On battery, or while playing, the wallpaper stays still. The bar says when that changes.
     if a.animated_wallpaper && !game::is_on(&paths) && !system::on_battery() && let Some(m) = Material::now(&theme, &a)? {
         // The scene of a theme that follows the picture changes with it.
-        let picture = if theme.from_wallpaper { a.wallpapers.get(&theme.id).cloned().unwrap_or_default() } else { String::new() };
+        let picture = if follows_picture(&theme) { a.wallpapers.get(&theme.id).cloned().unwrap_or_default() } else { String::new() };
         return Ok((m, format!("{} {picture}", theme.id)));
     }
     let f = wallpapers::current(&theme, &a).ok_or_else(|| Failure(format!("\"{}\" has no wallpapers.", theme.title)))?;
