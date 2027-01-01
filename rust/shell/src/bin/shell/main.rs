@@ -46,6 +46,7 @@ use shell::{
     music::{self, NowPlaying},
     feeds::{self, Workspaces, Pulse, Sound},
     latest::Latest,
+    health::{self, Health},
     updates::{self, Told, Updates},
 };
 use jiff::{Zoned, civil::Date, tz::TimeZone};
@@ -53,7 +54,7 @@ use drg_core::{
     Failure, Res,
     agenda::Agenda,
     battery::Battery,
-    details::Details,
+    details::{Details, Space},
     equalizer::{self, Equalizer, Gains},
     system, calc, camera::{self, Camera}, capture::{self, Recording}, game, night,
     i18n::{self, t, tf},
@@ -83,8 +84,12 @@ const NOTICE_INSTALLED: u32 = u32::MAX - 1;
 const NOTICE_HELD: u32 = u32::MAX - 2;
 /// Those of the calendar take turns, right below.
 const NOTICE_EVENTS: std::ops::Range<u32> = u32::MAX - 1000..NOTICE_HELD;
+/// About the health of the computer: the firmware, the disks and the room left in them.
+const NOTICE_HEALTH: std::ops::Range<u32> = u32::MAX - 1100..NOTICE_EVENTS.start;
 /// Asks for the password and shows how it goes.
 const UPDATE: &[&str] = &["kitty", "--hold", "--title", drg_core::NAME, "drg", "update"];
+/// Asks before each one.
+const FIRMWARE: &[&str] = &["kitty", "--hold", "--title", drg_core::NAME, "drg", "firmware"];
 /// Back to a copy from before an update.
 const UNDO: &[&str] = &["kitty", "--hold", "--title", drg_core::NAME, "drg", "undo"];
 /// The copies of the files, which going back does not touch.
@@ -201,6 +206,7 @@ enum Message {
     Settings(Section),
     Weather(Option<Weather>),
     Updates(Updates),
+    Health(health::Update),
     Thumbnail(PathBuf, Handle),
     Overview(Option<Overview>),
     WindowPicture(String, Handle),
@@ -300,6 +306,10 @@ struct Shell {
     set: settings::State,
     weather: Option<Weather>,
     updates: Updates,
+    health: Health,
+    spaces: Vec<Space>,
+    /// They take turns, as those of the calendar.
+    health_notices: u32,
     /// Only if it was changed here: the system takes a while to notice.
     zone: Option<TimeZone>,
     notices: Vec<Kept>,
@@ -384,6 +394,9 @@ fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell
             set: settings::State::default(),
             weather: None,
             updates: Updates::default(),
+            health: Health::default(),
+            spaces: Vec::new(),
+            health_notices: 0,
             zone: None,
             notices: kept::load(&paths),
             written: Vec::new(),
@@ -445,6 +458,7 @@ fn watch(i: &Shell) -> Subscription<Message> {
         Subscription::run(music::watch).map(Message::NowPlaying),
         Subscription::run(feeds::from_agenda).map(Message::Agenda),
         Subscription::run(updates::watch).map(Message::Updates),
+        Subscription::run(health::watch).map(Message::Health),
         window::close_events().map(Message::WindowClosed),
         window::open_events().map(Message::Opened),
     ];
@@ -778,6 +792,47 @@ fn tell_updates(i: &mut Shell, u: Updates) -> Task<Message> {
     Task::batch(all.into_iter().map(|n| arrive(i, n)).collect::<Vec<_>>())
 }
 
+/// What was found out about the health of the computer, if it is news.
+fn tell_health(i: &mut Shell, u: health::Update) -> Task<Message> {
+    let file = i.paths.state.join("health-told");
+    let mut told = health::Told::load(&file);
+    let before = told.clone();
+    let mut all: Vec<(String, String, bool)> = Vec::new();
+    match u {
+        health::Update::Health(h) => {
+            for d in told.disks(&h, &i.time().date().to_string()) {
+                let title = if d.state == health::State::Failing { t("A disk is about to break") } else { t("A disk is not well") };
+                all.push((title.to_owned(), format!("{}. {}", settings::health::name(d), settings::health::in_short(d)), d.state > health::State::Worn));
+            }
+            if i.e.settings.update_notices {
+                let news: Vec<&str> = told.firmware(&h).iter().map(|f| f.name.as_str()).collect();
+                if !news.is_empty() {
+                    all.push((t("There is new firmware").to_owned(), news.join(", "), false));
+                }
+            }
+            i.health = h;
+        }
+        health::Update::Spaces(s) => {
+            for (s, room) in told.spaces(&s) {
+                let title = if room == health::Room::Out { t("There is hardly any space left") } else { t("Little space left") };
+                all.push((title.to_owned(), format!("{}: {}. {}", settings::health::place(s), settings::health::free(s), settings::health::no_room(room)), room == health::Room::Out));
+            }
+            i.spaces = s;
+        }
+    }
+    if told != before {
+        told.save(&file);
+    }
+    let tasks: Vec<_> = all
+        .into_iter()
+        .map(|(title, body, urgente)| {
+            i.health_notices = (i.health_notices + 1) % (NOTICE_HEALTH.end - NOTICE_HEALTH.start);
+            arrive(i, Notice { id: NOTICE_HEALTH.start + i.health_notices, app: t("Computer health").into(), title, body, urgente, lasts: Some(if urgente { 20_000 } else { 10_000 }), answers: false, fraction: None })
+        })
+        .collect();
+    Task::batch(tasks)
+}
+
 /// The night light follows the sun; what changed is said just once.
 fn follow_the_sun(i: &mut Shell) {
     static PUT: Latest<Option<u16>> = Latest::new();
@@ -885,10 +940,10 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
                 let closing = close_panel(i);
                 return Task::batch([place, closing.chain(open_panel(i, Panel::Calendar))]);
             }
-            if id >= NOTICE_HELD {
+            if id >= NOTICE_HELD || NOTICE_HEALTH.contains(&id) {
                 i.notices.retain(|a| a.notice.id != id);
                 let place = layout_toasts(i);
-                i.set.section = Section::Updates;
+                i.set.section = if id >= NOTICE_HELD { Section::Updates } else { Section::Health };
                 let closing = close_panel(i);
                 return Task::batch([place, closing.chain(open_panel(i, Panel::Settings))]);
             }
@@ -985,6 +1040,7 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
         }
         Message::Weather(w) => i.weather = w,
         Message::Updates(u) => return tell_updates(i, u),
+        Message::Health(u) => return tell_health(i, u),
         Message::Tray(tray::Update::Ready(tx)) => i.request_tx = Some(tx),
         Message::Tray(tray::Update::Icons(v)) => {
             i.photos = v.iter().enumerate().filter_map(|(n, b)| Some((n, photo(&b.picture)?))).collect();

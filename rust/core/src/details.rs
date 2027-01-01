@@ -236,23 +236,14 @@ impl Inspector {
 
     fn disks(&self) -> Vec<Disk> {
         let mut all: Vec<Disk> = Vec::new();
-        let mut seen = Vec::new();
-        for line in self.read("proc/self/mounts").lines() {
-            let mut f = line.split(' ');
-            let (Some(device), Some(place), Some(kind)) = (f.next(), f.next(), f.next()) else { continue };
-            // Btrfs mounts the same disk many times. Once is enough.
-            if !device.starts_with("/dev/") || device.starts_with("/dev/loop") || kind == "squashfs" || seen.contains(&device.to_owned()) {
-                continue;
-            }
-            let place = place.replace("\\040", " ");
+        for Mount { device, place, kind, .. } in mounts(&self.read("proc/self/mounts")) {
             let Ok(s) = rustix::fs::statvfs(self.root.join(place.trim_start_matches('/'))) else { continue };
-            seen.push(device.to_owned());
-            let block = self.block_of(device);
+            let block = self.block_of(&device);
             all.push(Disk {
                 model: block.as_ref().and_then(|b| text(&b.join("device/model"))).map(|m| tidy(&m)).unwrap_or_default(),
                 temp: block.as_ref().and_then(|b| self.disk_temp(b)),
                 place,
-                kind: kind.to_owned(),
+                kind,
                 used: s.f_blocks.saturating_sub(s.f_bfree) * s.f_frsize,
                 total: s.f_blocks * s.f_frsize,
             });
@@ -384,6 +375,48 @@ impl Default for Inspector {
     }
 }
 
+struct Mount {
+    device: String,
+    place: String,
+    kind: String,
+    read_only: bool,
+}
+
+/// From `/proc/self/mounts`, the disks.
+fn mounts(text: &str) -> Vec<Mount> {
+    let mut all: Vec<Mount> = Vec::new();
+    for line in text.lines() {
+        let mut f = line.split(' ');
+        let (Some(device), Some(place), Some(kind), Some(how)) = (f.next(), f.next(), f.next(), f.next()) else { continue };
+        // Btrfs mounts the same disk many times. Once is enough.
+        if !device.starts_with("/dev/") || device.starts_with("/dev/loop") || kind == "squashfs" || all.iter().any(|m| m.device == device) {
+            continue;
+        }
+        all.push(Mount { device: device.to_owned(), place: place.replace("\\040", " "), kind: kind.to_owned(), read_only: how.split(',').any(|o| o == "ro") });
+    }
+    all
+}
+
+/// The room left in a disk, in bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Space {
+    pub place: String,
+    pub free: u64,
+    pub total: u64,
+}
+
+/// That of the disks that stay in the computer: a full USB stick is nobody's problem.
+pub fn spaces() -> Vec<Space> {
+    let stays = |m: &Mount| !m.read_only && !["/run/media/", "/media/"].iter().any(|d| m.place.starts_with(d));
+    let room = |m: Mount| {
+        let s = rustix::fs::statvfs(&m.place).ok()?;
+        // What is set aside for root is of no use to the rest.
+        Some(Space { place: m.place, free: s.f_bavail * s.f_frsize, total: s.f_blocks * s.f_frsize })
+    };
+    let all = mounts(&fs::read_to_string("/proc/self/mounts").unwrap_or_default());
+    all.into_iter().filter(stays).filter_map(room).filter(|s| s.total > 0).collect()
+}
+
 fn page_size() -> u64 {
     rustix::param::page_size() as u64
 }
@@ -424,7 +457,7 @@ mod tests {
         time::{Duration, Instant},
     };
 
-    use super::{Inspector, pci_name, tidy};
+    use super::{Inspector, mounts, pci_name, tidy};
 
     fn put(root: &Path, path: &str, text: &str) {
         let r = root.join(path);
@@ -484,6 +517,13 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let a = Inspector::at(d.path(), None).look();
         assert!(a.cores.is_empty() && a.disks.is_empty() && a.by_cpu.is_empty());
+    }
+
+    #[test]
+    fn disks_once() {
+        let all = mounts("/dev/mapper/root / btrfs rw,noatime,subvol=/@ 0 0\n/dev/mapper/root /home btrfs rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n/dev/sda1 /mnt/my\\040disk ext4 ro,relatime 0 0\n/dev/loop3 /snap squashfs ro 0 0\n");
+        let all: Vec<_> = all.iter().map(|m| (m.place.as_str(), m.read_only)).collect();
+        assert_eq!(all, [("/", false), ("/mnt/my disk", true)]);
     }
 
     #[test]

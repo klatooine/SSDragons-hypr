@@ -24,6 +24,7 @@ ETC=/etc
 BIN=/usr/local/bin
 SYS="${DRG_SYS:-/sys}"
 UPDATES=/usr/local/lib/drg/updates.sh
+HEALTH=/usr/local/lib/drg/health.sh
 SIGNERS="${DRG_SIGNERS:-/etc/drg/signers}" # who may sign a new version: system/release.sh
 AUR="${DRG_AUR:-https://aur.archlinux.org}"
 WAKE_CPUS=/usr/local/lib/drg/wake-cpus.sh
@@ -49,6 +50,7 @@ BASE=(
   kitty thunar gvfs tumbler thunar-archive-plugin file-roller 7zip unrar
   pipewire pipewire-pulse pipewire-alsa wireplumber libpulse playerctl mpv yt-dlp
   brightnessctl grim slurp swappy wf-recorder tesseract tesseract-data-eng tesseract-data-spa wl-clipboard cliphist jq libnotify fastfetch
+  smartmontools fwupd # the health of the disks, and firmware
   gnome-keyring gcr-4 libsecret networkmanager bluez bluez-utils power-profiles-daemon curl hwdata sqlite
   noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-jetbrains-mono-nerd adw-gtk-theme papirus-icon-theme
   qt5-wayland qt6-wayland pkgconf gcc wayland libxkbcommon pam vulkan-icd-loader
@@ -612,12 +614,33 @@ services() {
   put 644 "$REPO/system/com.ssdragons.drg.policy" "$FIREWALL_POLICY"
   root systemctl daemon-reload
   try "$(t "Updates")" root systemctl enable --now drg-updates.timer
+  try "$(t "Computer health")" health
   try power-profiles-daemon root systemctl enable --now power-profiles-daemon.service
   [[ -e /etc/systemd/system/multi-user.target.wants/iwd.service ]] || try NetworkManager root systemctl enable NetworkManager.service
   try "$(t "Network folders")" network_folders
   webcam
   wifi_sleep
   fast_wake
+}
+
+health() {
+  put 755 "$REPO/system/health.sh" "$HEALTH" || return 1
+  put 644 "$REPO/system/drg-health.service" /etc/systemd/system/drg-health.service || return 1
+  put 644 "$REPO/system/drg-health.timer" /etc/systemd/system/drg-health.timer || return 1
+  quiet_fwupd || return 1
+  root systemctl daemon-reload
+  root systemctl enable --now drg-health.timer
+}
+
+# fwupd shares its downloads with the local network through passim, which would leave a port
+# listening. Whoever chose something about it keeps it.
+quiet_fwupd() {
+  local file="$ETC/fwupd/fwupd.conf"
+  keep "$file"
+  # Only root may be able to read it.
+  root sh -c 'grep -qsE "^[[:space:]]*P2pPolicy[[:space:]]*=" "$1" && exit 0
+    mkdir -p "$(dirname "$1")"
+    if grep -qsxF "[fwupd]" "$1"; then sed -i "/^\[fwupd\]\$/a P2pPolicy=nothing" "$1"; else printf "[fwupd]\nP2pPolicy=nothing\n" >>"$1"; fi' sh "$file"
 }
 
 # Off until it is switched on in the bar. The service is not enabled: each start begins with it off.
@@ -1371,7 +1394,7 @@ undo() {
 uninstall() {
   bold "$(t "Uninstalling. Applications and your settings stay.")"
   local unit before link kept
-  for unit in brcmfmac-sleep.service drg-watts.service drg-updates.timer; do
+  for unit in brcmfmac-sleep.service drg-watts.service drg-updates.timer drg-health.timer; do
     [[ -e "/etc/systemd/system/$unit" ]] || continue
     # Not "--now": stopping the Wi-Fi unit is harmless, but there is no need.
     root systemctl disable "$unit"
@@ -1406,7 +1429,8 @@ uninstall() {
   root systemctl daemon-reload
   # Before /etc/drg goes, which is where the previous ones are.
   forget_keyboard_rules
-  root rm -rf "$SHARE" "$(dirname "$UPDATES")" /var/lib/drg /etc/pam.d/drg-lock /etc/drg /etc/systemd/system/drg-updates.service \
+  put_back "$ETC/fwupd/fwupd.conf"
+  root rm -rf "$SHARE" "$(dirname "$UPDATES")" /var/lib/drg /etc/pam.d/drg-lock /etc/drg /etc/systemd/system/drg-{updates,health}.service \
     /etc/polkit-1/rules.d/50-drg.rules
   for unit in "${BINARIES[@]}" drg-web; do root rm -f "/usr/local/bin/$unit"; done
   for link in "$CONFIG/hypr" "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/drg" "$CONFIG"/systemd/user/drg-{session.target,equalizer.service}; do

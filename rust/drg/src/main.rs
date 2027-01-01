@@ -75,6 +75,7 @@ Other
   drg hello                       the greeting of the terminal
   drg check                       check themes and settings
   drg update                      update everything: system, applications and drg
+  drg firmware                    update the firmware, asking before each one
   drg undo                        go back to how the system was before an update
   drg capture area|screen|window|annotate|text|record
                                   record again stops the recording
@@ -270,6 +271,16 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
         ["update"] => {
             let e = Command::new("bash").arg(paths.repo.join("install.sh")).arg("--update").exec();
             return Err(Failure(format!("Cannot open the installer: {e}")));
+        }
+        ["firmware"] => {
+            // As root it does not ask for the password once for each device.
+            let s = Command::new("sudo").args(["fwupdmgr", "update"]).status().map_err(|e| Failure(format!("Cannot open fwupdmgr: {e}")))?;
+            // So that the bar knows: system/drg.rules allows it.
+            run_quiet("systemctl", &["--no-ask-password", "start", "drg-health.service"]);
+            // 2: there was nothing to do.
+            if !s.success() && s.code() != Some(2) {
+                return Err("The firmware was not updated.".into());
+            }
         }
         ["boot-theme", how @ ("fixed" | "random")] => set("boot_theme", (*how).into())?,
         ["boot-wallpaper", how @ ("fixed" | "random")] => set("boot_wallpaper", (*how).into())?,

@@ -1,0 +1,12 @@
+# The program is a copy in /usr/local/lib/drg that belongs to root, as in drg-updates.service.
+[Unit]
+Description=Looks at the health of the disks and for new firmware
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/drg/health.sh
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=15min

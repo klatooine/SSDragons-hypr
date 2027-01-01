@@ -36,6 +36,7 @@ What each part does, how to change it and what it does not cover. To install, se
 [updates](#updates) ·
 [going back](#going-back) ·
 [backups](#backups) ·
+[computer health](#computer-health) ·
 [firewall](#firewall) ·
 [webcam and permissions](#webcam-and-permissions) ·
 [MacBook Pro](#macbook-pro) ·
@@ -337,6 +338,37 @@ set it up:
 3. If you use Steam, exclude `~/.local/share/Steam`. It is large and can be downloaded again.
 
 ![Pika Backup and the Updates section of Settings](../art/screenshots/backup.jpg)
+
+## Computer health
+
+Settings, Computer health, shows the disks, the free space and the firmware updates. A notice says when
+something changes for the worse; click it to open that section.
+
+**Disks.** [`system/health.sh`](../system/health.sh) asks each internal or USB disk for its SMART data once a
+day, with `smartctl`. A disk that is not spinning is not woken up.
+
+| State | When | Notice |
+|---|---|---|
+| About to break | the disk reports itself as failing | every day |
+| With errors | reallocated or unreadable sectors on a hard disk; data that could not be read on an SSD | once, and again if the number grows |
+| Worn out | an SSD has written all that its maker promised | once |
+| It does not say | the disk, or its USB adapter, gives no SMART data | no |
+
+Disks also fail without warning, so this does not replace [backups](#backups).
+
+**Free space.** It is checked every minute. A notice appears under 10% and 15 GB free, and another, urgent,
+under 3% and 2 GB. Both limits must be met. USB sticks and disks opened from Thunar are left out.
+
+**Firmware.** [fwupd](https://fwupd.org) looks once a day for updates of the computer and of what is plugged
+into it. Nothing is installed on its own: `drg firmware`, or the button, asks before each one. Plug in the
+charger first. Only makers that publish there are covered; Apple does not. With Secure Boot on, updates of the
+computer itself need fwupd's EFI program signed with your own key. drg sets `P2pPolicy=nothing` in
+`/etc/fwupd/fwupd.conf`, so that fwupd does not share its downloads with the local network; if the option was
+already there, it is left alone.
+
+The notice about firmware follows the switch of the daily notice in Settings, Updates.
+
+![Settings, Computer health](../art/screenshots/health.jpg)
 
 ## Firewall
 

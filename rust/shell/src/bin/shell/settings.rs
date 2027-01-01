@@ -1,6 +1,7 @@
 //! Everything that can be chosen, by sections.
 
 mod firewall;
+pub mod health;
 mod printers;
 mod shortcuts;
 mod webapps;
@@ -65,11 +66,12 @@ pub enum Section {
     Firewall,
     Certificate,
     Apps,
+    Health,
     Updates,
 }
 
 impl Section {
-    const ALL: [Self; 15] = [Self::Themes, Self::Screen, Self::Animations, Self::Keyboard, Self::Shortcuts, Self::Touchpad, Self::Printers, Self::Language, Self::Time, Self::Weather, Self::Privacy, Self::Firewall, Self::Certificate, Self::Apps, Self::Updates];
+    const ALL: [Self; 16] = [Self::Themes, Self::Screen, Self::Animations, Self::Keyboard, Self::Shortcuts, Self::Touchpad, Self::Printers, Self::Language, Self::Time, Self::Weather, Self::Privacy, Self::Firewall, Self::Certificate, Self::Apps, Self::Health, Self::Updates];
 
     pub fn of(name: &str) -> Option<Self> {
         Some(match name {
@@ -87,6 +89,7 @@ impl Section {
             "firewall" => Self::Firewall,
             "certificate" => Self::Certificate,
             "apps" => Self::Apps,
+            "health" => Self::Health,
             "updates" => Self::Updates,
             _ => return None,
         })
@@ -108,6 +111,7 @@ impl Section {
             Self::Firewall => (t("Firewall"), ico::SHIELD),
             Self::Certificate => (t("Certificate"), ico::CERTIFICATE),
             Self::Apps => (t("Applications"), ico::APPS),
+            Self::Health => (t("Computer health"), ico::HEART),
             Self::Updates => (t("Updates"), ico::BOX),
         }
     }
@@ -228,6 +232,7 @@ pub struct State {
     printers: printers::State,
     pub keys: shortcuts::State,
     firewall: firewall::State,
+    health: health::State,
     webapps: webapps::State,
     /// The swipe that is open.
     swipe: Option<&'static str>,
@@ -246,6 +251,7 @@ impl State {
         self.printers.closed();
         self.keys.closed();
         self.firewall.closed();
+        self.health.closed();
         self.webapps.closed();
         self.drafts.clear();
         self.swipe = None;
@@ -293,6 +299,7 @@ pub enum Event {
     Printers(printers::Event),
     Shortcuts(shortcuts::Event),
     Firewall(firewall::Event),
+    Health(health::Event),
     WebApps(webapps::Event),
     /// Opens the jobs of a swipe, or closes them.
     Swipe(&'static str),
@@ -545,6 +552,7 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
         Event::Shortcuts(e) => return shortcuts::update(i, e),
         Event::Printers(e) => return printers::update(&mut s.printers, e),
         Event::Firewall(e) => return firewall::update(&mut s.firewall, i.open.is_some(), e),
+        Event::Health(e) => return health::update(&mut s.health, e),
         Event::WebApps(e) => return webapps::update(&mut s.webapps, &i.paths, e),
         Event::Swipe(name) => s.swipe = (s.swipe != Some(name)).then_some(name),
         Event::Password(p) => s.password = p.chars().take(256).collect(),
@@ -580,6 +588,7 @@ pub fn look_for(section: Section) -> Task<Message> {
         Section::Certificate => look_for_certificates(),
         Section::Firewall => firewall::look(),
         Section::Apps => webapps::look(),
+        Section::Health => health::look(),
         _ => Task::none(),
     }
 }
@@ -601,12 +610,12 @@ fn why(p: Problem) -> String {
 
 pub fn view(i: &Shell) -> Piece<'_> {
     let (e, c) = (&i.e, &i.e.theme.colors);
-    let mut sections = column![container(column![e.sign(t("Settings"), 21.0, c.text, true), e.label(drg_core::NAME, 14.0, c.muted, false)].spacing(2)).padding(Padding { bottom: 10.0, left: 4.0, ..Padding::ZERO })].spacing(4).width(200);
+    let mut sections = column![container(column![e.sign(t("Settings"), 21.0, c.text, true), e.label(drg_core::NAME, 14.0, c.muted, false)].spacing(2)).padding(Padding { bottom: 10.0, left: 4.0, ..Padding::ZERO })].spacing(2).width(200);
     // Without a touchpad there is nothing to choose about it.
     for s in Section::ALL.into_iter().filter(|s| *s != Section::Touchpad || i.touchpad) {
         let (name, drawing) = s.name();
         let col = if s == i.set.section { c.accent } else { c.text };
-        let cells = row![icon(drawing, 19.0, color(col)), e.label(name, 16.0, col, true)].spacing(14).align_y(Center).padding([0, 14]).height(38).width(Length::Fill);
+        let cells = row![icon(drawing, 19.0, color(col)), e.label(name, 16.0, col, true)].spacing(14).align_y(Center).padding([0, 14]).height(36).width(Length::Fill);
         sections = sections.push(e.piece(CONTROL).fill(if s == i.set.section { color(c.raised) } else { Color::TRANSPARENT }).hover(color(c.raised)).on_press(send(Event::Go(s))).around(cells));
     }
     let mut inner = column![].spacing(18);
@@ -632,6 +641,7 @@ pub fn view(i: &Shell) -> Piece<'_> {
         ]
         .spacing(16)
         .into(),
+        Section::Health => health::view(i),
         Section::Updates => pending(i),
     });
     // That of a certificate goes beside its file.

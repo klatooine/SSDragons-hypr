@@ -40,7 +40,7 @@ The installer asks for the language (English or Spanish), keyboard, weather city
 
 1. Installs the packages and builds the Rust programs into `/usr/local/bin`.
 2. Links `~/.config/hypr` to `~/drg/hypr`. An existing one is renamed to `hypr.before-drg-<date>`.
-3. Enables the services, including a daily check for updates.
+3. Enables the services, including a daily check for updates and another of the disks and the firmware.
 4. Sets up the login screen (greetd) and the boot screen (Plymouth), if you said yes to them.
 5. Installs the applications you ticked. The [list](docs/manual.md#applications) comes with most of them
    ticked, so read it before accepting.
@@ -51,6 +51,7 @@ You can run it again at any time. It remembers your answers.
 |---|---|
 | `~/drg/install.sh --dry-run` | print what it would do, without changing anything |
 | `drg update` | update the system, the AUR packages drg installed, and drg |
+| `drg firmware` | update the firmware of the computer and its devices with fwupd, asking before each one |
 | `drg undo` | go back to the Btrfs snapshot from before an update; needs snapper and limine-snapper-sync, as on CachyOS |
 | `drg install` | change which applications are installed |
 | `~/drg/install.sh --uninstall` | remove drg and restore the previous configuration; applications stay |

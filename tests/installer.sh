@@ -539,6 +539,59 @@ check "says when the security list does not answer" test "$(daily /nowhere)" = t
 check "or answers something else" test "$(daily "$work/broken.json")" = true
 check "and nothing when it does" test "$(daily "$work/tracker.json")" = false
 
+# ── The health of the computer ──
+body="$work/health"; mkdir -p "$body/bin"
+# Each disk answers with its file, and with how smartctl would end.
+cat >"$body/bin/smartctl" <<'EOF2'
+#!/bin/sh
+for disk; do :; done
+cat "$DRG_ROOT/answers/${disk##*/}" 2>/dev/null || exit 2
+case "$*" in *standby,200*) [ ! -e "$DRG_ROOT/asleep" ] || exit 200 ;; esac
+EOF2
+cat >"$body/bin/fwupdmgr" <<'EOF2'
+#!/bin/sh
+echo "fwupdmgr $*" >>"$CALLS"
+case "$1" in get-updates) cat "$DRG_ROOT/answers/fwupd"; exit "$(cat "$DRG_ROOT/answers/fwupd-code")" ;; esac
+EOF2
+printf '#!/bin/sh\nexit 3\n' >"$body/bin/systemctl"; chmod +x "$body"/bin/*
+mkdir -p "$body/answers"
+answer() { # DISK JSON [REMOVABLE]
+  mkdir -p "$body/sys/block/$1/device"; echo "${3:-0}" >"$body/sys/block/$1/removable"; echo "serial-of-$1" >"$body/sys/block/$1/device/wwid"
+  echo "$2" >"$body/answers/$1"
+}
+ata() { # ROTATION PASSED 5 187 197
+  printf '{"model_name":"M","rotation_rate":%s,"smart_status":{"passed":%s},"ata_smart_attributes":{"table":[{"id":5,"raw":{"value":1,"string":"%s (1 2)"}},{"id":187,"raw":{"string":"%s"}},{"id":197,"raw":{"string":"%s"}}]}}' "$@"
+}
+nvme() { # WARNING USED ERRORS
+  printf '{"model_name":"N","smart_status":{"passed":%s},"nvme_smart_health_information_log":{"critical_warning":%s,"percentage_used":%s,"media_errors":%s},"power_on_time":{"hours":7}}' "$([[ "$1" == 0 ]] && echo true || echo false)" "$@"
+}
+answer sda "$(ata 7200 true 0 0 0)"; answer sdb "$(ata 5400 true 3 0 2)"; answer sdc "$(ata 7200 false 0 0 0)"
+answer sdd "$(ata 0 true 4 0 1)"; answer sde "$(ata 0 true 4 2 1)"; answer sdf '{"smartctl":{"exit_status":1}}'; answer sdg "$(ata 0 true 0 0 0)" 1
+answer nvme0n1 "$(nvme 0 12 0)"; answer nvme1n1 "$(nvme 1 50 0)"; answer nvme2n1 "$(nvme 2 50 0)"; answer nvme3n1 "$(nvme 0 104 0)"; answer nvme4n1 "$(nvme 0 1 6)"; answer zram0 '{}'
+echo '{"Devices":[{"Name":"Webcam","DeviceId":"d","Vendor":"ACME","Version":"1.2.2","Releases":[{"Version":"1.2.4"},{"Version":"1.2.3","Urgency":"high"}]},{"Name":"Old","Releases":[]}]}' >"$body/answers/fwupd"; echo 0 >"$body/answers/fwupd-code"
+doctor() { PATH="$body/bin:$PATH" DRG_ROOT="$body" bash "$repo/system/health.sh"; }
+says_health() { jq -rc "$1" "$body/var/lib/drg/health.json"; }
+: >"$CALLS"; doctor
+check "each disk in its state" test "$(says_health '[.disks[] | "\(.name)=\(.state)"] | join(" ")')" = "nvme0n1=ok nvme1n1=failing nvme2n1=ok nvme3n1=worn nvme4n1=errors sda=ok sdb=errors sdc=failing sdd=ok sde=errors sdf=unknown"
+check "with its errors" test "$(says_health '[.disks[] | select(.errors > 0) | .errors] | join(" ")')" = "6 5 2"
+check "without telling the serial numbers" no grep -q serial "$body/var/lib/drg/health.json"
+check "the newest firmware, and whether any is urgent" test "$(says_health '.firmware | map([.name, .old, .new, .urgent])')" = '[["Webcam","1.2.2","1.2.4",true]]'
+check "looking never installs firmware" test "$(awk '{ print $2 }' "$CALLS" | paste -sd' ')" = "refresh get-updates quit"
+touch "$body/asleep"; echo '{"smartctl":{"exit_status":200}}' | tee "$body/answers/sdb" >"$body/answers/sdz"; mkdir -p "$body/sys/block/sdz"
+echo '{"Error":{}}' >"$body/answers/fwupd"; echo 1 >"$body/answers/fwupd-code"; doctor
+check "a disk that sleeps keeps what was known" test "$(says_health '[.disks[] | select(.name == "sdb" or .name == "sdz") | .state] | join(" ")')" = "errors asleep"
+check "and so does the firmware if fwupd does not answer" test "$(says_health '[.firmware_failed, (.firmware | length)]')" = "[true,1]"
+echo 2 >"$body/answers/fwupd-code"; doctor
+check "nothing to do is not a failure" test "$(says_health '[.firmware_failed, (.firmware | length)]')" = "[false,0]"
+sharing() ( # FILE: what fwupd.conf ends like, after two times and the way back
+  ETC="$work/fw-$1" KEEP="$work/fw-kept-$1"; sudo() { "$@"; }
+  mkdir -p "$ETC/fwupd"; printf '%b' "$2" >"$ETC/fwupd/fwupd.conf"
+  quiet_fwupd; quiet_fwupd; paste -sd'|' "$ETC/fwupd/fwupd.conf"
+  put_back "$ETC/fwupd/fwupd.conf"; paste -sd'|' "$ETC/fwupd/fwupd.conf"
+)
+check "fwupd does not share with the network, and goes back to how it was" test "$(sharing a '[fwupd]\n# x\n' | paste -sd' ')" = "[fwupd]|P2pPolicy=nothing|# x [fwupd]|# x"
+check "unless somebody chose it" test "$(sharing b '[fwupd]\nP2pPolicy=metadata\n' | head -n1)" = "[fwupd]|P2pPolicy=metadata"
+
 # ── Swipes under the lock screen ──
 if lua=$(command -v lua5.4 || command -v lua); then
   cat >"$work/swipe.lua" <<'EOF2'

@@ -12,6 +12,7 @@ pub mod names;
 pub mod overview;
 pub mod feeds;
 pub mod firewall;
+pub mod health;
 pub mod devices;
 pub mod bluetooth;
 mod bus;

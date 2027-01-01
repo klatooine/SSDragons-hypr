@@ -118,7 +118,7 @@ fn gib(v: u64) -> String {
     local(format!("{:.1}", v as f64 / f64::from(1 << 30)))
 }
 
-fn gb(v: u64) -> String {
+pub fn gb(v: u64) -> String {
     local(if v < 100_000_000_000 { format!("{:.1}", v as f64 / 1e9) } else { format!("{:.0}", v as f64 / 1e9) })
 }
 
