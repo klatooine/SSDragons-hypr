@@ -15,6 +15,7 @@ use drg_core::{
     boot, calc, camera, capture, equalizer::Equalizer, game, hello, i18n, night,
     paths::{self, Paths},
     settings::{self, Prefs},
+    shortcuts::{self, Keys},
     system::{CpuMeter, Sensor, Watts},
     theme::{self, Theme},
     wallpapers, weather,
@@ -45,6 +46,9 @@ Look
                                   inverted follows your finger, as on a phone
   drg gesture                     what each swipe on the touchpad does
   drg gesture <which> <what>      changes it: drg gesture three_up apps
+  drg shortcut                    the shortcuts that can be changed
+  drg shortcut <name> <keys>      changes one: drg shortcut browser super+i
+  drg shortcut <name> none|default
   drg camera on|off               the webcam; off, no program can open it
   drg weather <city>|auto|off     auto finds the city by the internet connection
 Every boot
@@ -213,6 +217,28 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
         }
         ["gesture", which, job] => {
             settings::update(paths, &["gestures", which], *job)?;
+            apply(paths)?;
+        }
+        ["shortcut"] => {
+            let (all, prefs) = (shortcuts::all(paths)?, Prefs::load(paths)?);
+            for a in all.iter().filter(|a| a.name.is_some()) {
+                let keys = shortcuts::keys_of(a, &prefs.shortcuts).map_or_else(|| "none".to_owned(), |k| k.to_string());
+                println!("{:<20} {keys:<24} {}", a.name.as_deref().unwrap_or_default(), a.what);
+            }
+        }
+        ["shortcut", name, keys @ ..] if !keys.is_empty() => {
+            let (all, prefs) = (shortcuts::all(paths)?, Prefs::load(paths)?);
+            let action = all.iter().find(|a| a.name.as_deref() == Some(*name)).ok_or_else(|| Failure(format!("There is no shortcut \"{name}\". \"drg shortcut\" lists them.")))?;
+            let changes = if *keys == ["none"] {
+                vec![((*name).to_owned(), Some(String::new()))]
+            } else {
+                let keys = if *keys == ["default"] { action.usual() } else { Keys::parse(&keys.join(" ")) }.ok_or(Keys::HOW)?;
+                if let Some(other) = shortcuts::owner(&all, &prefs.shortcuts, &keys).filter(|o| o.name != action.name) {
+                    return Err(Failure(format!("{keys} is taken: {}.", other.what)));
+                }
+                shortcuts::give(&all, &prefs.shortcuts, name, &keys)
+            };
+            settings::set_shortcuts(paths, &changes)?;
             apply(paths)?;
         }
         ["weather", which, rest @ ..] => {

@@ -289,10 +289,12 @@ fn every_text_is_translated() {
     assert!(languages.contains(&"es".to_owned()));
     let mut texts = texts_in_code();
     assert!(texts.len() > 40, "only {} texts found", texts.len());
-    // Shortcuts are described in the Hyprland configuration as "Group|What|Keys".
+    // Shortcuts are described in the Hyprland configuration as "Group|What|Keys|name".
     for line in fs::read_to_string(repo().join("hypr/shortcuts.lua")).unwrap().lines().filter(|l| !l.trim_start().starts_with("--")) {
-        for piece in line.split('"').filter(|p| p.matches('|').count() == 2) {
-            texts.extend(piece.split('|').map(str::to_owned));
+        for piece in line.split('"').filter(|p| matches!(p.matches('|').count(), 2 | 3)) {
+            // With a name, its keys are put together by drg_core::shortcuts.
+            let texts_in_it = if piece.matches('|').count() == 2 { 3 } else { 2 };
+            texts.extend(piece.split('|').take(texts_in_it).map(str::to_owned));
         }
     }
     // The installer: t "text", and its lists, "name|on|text".
@@ -435,4 +437,20 @@ fn the_first_kame_house_gives_way_to_ours() {
     assert_eq!(wallpapers::hand_out(&find()).unwrap(), 1);
     let files: Vec<_> = wallpapers::of(&find()).into_iter().map(|w| w.file).collect();
     assert_eq!(files, ["our-kame-house.jpg"]);
+}
+
+#[test]
+fn shortcuts_are_kept() {
+    let d = tempfile::tempdir().unwrap();
+    let r = paths(d.path());
+    let lua = || generate::hyprland(&theme::all(&r).unwrap().0[0], &Prefs::load(&r).unwrap(), false);
+    assert!(lua().contains("shortcuts = {  }"));
+    settings::set_shortcuts(&r, &[("browser".into(), Some("Super + Shift + Enter".into())), ("mail".into(), Some(String::new()))]).unwrap();
+    assert!(lua().contains(r#"shortcuts = { ["browser"] = "SUPER + SHIFT + Return", ["mail"] = "" }"#), "{}", lua());
+    settings::set_shortcuts(&r, &[("browser".into(), None)]).unwrap();
+    assert!(lua().contains(r#"shortcuts = { ["mail"] = "" }"#));
+    assert!(settings::set_shortcuts(&r, &[("browser".into(), Some("M".into()))]).is_err());
+    // One that an update dropped leaves the rest of the settings alone.
+    settings::set_shortcuts(&r, &[("gone".into(), Some("Super + I".into()))]).unwrap();
+    assert_eq!(Prefs::load(&r).unwrap().shortcuts.len(), 2);
 }

@@ -432,13 +432,22 @@ fn help(i: &Shell) -> Piece<'_> {
     let mut length = [0usize; 2];
     // Those of the touchpad come from the settings.
     let swipes = i.touchpad.then(|| ("Touchpad".to_owned(), crate::grids::swipes(i)));
-    for (group, rows) in i.shortcuts.iter().chain(&swipes) {
-        let mut g = column![e.label(tr(group), 17.0, c.accent, true)].spacing(8);
-        for (what, keys) in rows {
-            g = g.push(row![e.label(tr(what), 15.0, c.text, false), gap(), e.label(tr(keys), 15.0, c.muted, false)].spacing(12));
+    let mut groups: Vec<(String, Vec<(String, String)>)> = Vec::new();
+    for a in &i.shortcuts {
+        let Some(keys) = a.shown(&i.e.settings.shortcuts) else { continue };
+        let cells = (tr(&a.what), keys);
+        match groups.iter_mut().find(|(g, _)| *g == a.group) {
+            Some((_, rows)) => rows.push(cells),
+            None => groups.push((a.group.clone(), vec![cells])),
         }
+    }
+    for (group, rows) in groups.into_iter().chain(swipes) {
         let n = usize::from(length[1] < length[0]);
         length[n] += rows.len() + 2;
+        let mut g = column![e.label(tr(&group), 17.0, c.accent, true)].spacing(8);
+        for (what, keys) in rows {
+            g = g.push(row![e.label(what, 15.0, c.text, false), gap(), e.label(keys, 15.0, c.muted, false)].spacing(12));
+        }
         columns[n] = std::mem::replace(&mut columns[n], column![]).push(g);
     }
     let [a, b] = columns;

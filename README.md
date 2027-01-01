@@ -112,7 +112,7 @@ To make one, copy a folder of [`themes`](themes) to `~/.local/share/drg/themes/<
 
 ## Shortcuts
 
-`Super + H` lists all of them.
+`Super + H` lists all of them, and Settings, Shortcuts, [changes their keys](docs/manual.md#shortcuts).
 
 | Keys | |
 |---|---|

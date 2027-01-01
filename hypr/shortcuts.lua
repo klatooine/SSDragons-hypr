@@ -1,17 +1,29 @@
 -- Shortcuts.
 --
 -- The description feeds the help (Super + H), written as
---   "Group|What it does|Keys as they are read"
--- Each of those texts is translated in i18n/. The ones without a description are
--- variants of another that has it.
+--   "Group|What it does|Keys as they are read|name"
+-- The first two are translated in i18n/. The ones with a name can be changed in Settings,
+-- Shortcuts, which writes that name in the settings: once published, it stays as it is.
+-- Their keys are written as in rust/core/src/shortcuts.rs. The ones without a name are
+-- always there, and the ones without a description are variants of another that has it.
 
 local paths = require("paths")
 local mail = require("mail")
 local fixed = require("fixed")
 local d = hl.dsp
 
+-- The ones that were changed, by their name: "" is none at all.
+local chosen = require("theme").shortcuts
+local taken = {}
+for _, keys in pairs(chosen) do taken[keys] = true end
+
 local function bind(keys, action, description, options)
   options = options or {}
+  local own = chosen[description and description:match("^[^|]+|[^|]+|[^|]+|(.+)$") or 0]
+  if own == "" then return end
+  -- What was chosen wins over the usual keys of another, also of one that came in an update.
+  if not own and taken[keys] then return end
+  keys = own or keys
   options.description = description
   hl.bind(keys, action, options)
 end
@@ -33,7 +45,7 @@ end
 bind("ALT + Tab", function()
   hl.dispatch(d.window.cycle_next())
   hl.dispatch(d.window.alter_zorder({ mode = "top" }))
-end, "Move around|Next window|Alt + Tab")
+end, "Move around|Next window|Alt + Tab|next-window")
 
 for i = 1, 10 do
   local key = tostring(i % 10)
@@ -46,14 +58,14 @@ for i = 1, 10 do
     first and "Move windows|The same, without following it|Super + Ctrl + 1…0" or nil)
 end
 
-bind("SUPER + Tab", fixed.go("m+1"), "Move around|Next workspace|Super + Tab")
-bind("SUPER + SHIFT + Tab", fixed.go("m-1"), "Move around|Previous workspace|Super + Shift + Tab")
+bind("SUPER + Tab", fixed.go("m+1"), "Move around|Next workspace|Super + Tab|next-workspace")
+bind("SUPER + SHIFT + Tab", fixed.go("m-1"), "Move around|Previous workspace|Super + Shift + Tab|previous-workspace")
 bind("SUPER + comma", fixed.go("e-1"), "Move around|Previous or next workspace|Super + , or .")
 bind("SUPER + period", fixed.go("e+1"))
 bind("SUPER + mouse_up", fixed.go("e-1"), "Move around|The same with the mouse|Super + wheel")
 bind("SUPER + mouse_down", fixed.go("e+1"))
-bind("SUPER + W", panel("workspaces"), "Move around|See all the workspaces|Super + W")
-bind("SUPER + U", d.workspace.toggle_special("hidden"), "Move around|Hidden workspace|Super + U")
+bind("SUPER + W", panel("workspaces"), "Move around|See all the workspaces|Super + W|workspaces")
+bind("SUPER + U", d.workspace.toggle_special("hidden"), "Move around|Hidden workspace|Super + U|hidden")
 
 -- ── Move windows ────────────────────────────────────────────────────────
 bind("SUPER + SHIFT + left", fixed.send("r-1"),
@@ -68,57 +80,57 @@ for key, side in pairs(arrows) do
     key == "left" and "Move windows|Swap two windows|Super + Alt + arrows" or nil)
 end
 bind("SUPER + SHIFT + U", d.window.move({ workspace = "special:hidden" }),
-  "Move windows|To the hidden workspace|Super + Shift + U")
+  "Move windows|To the hidden workspace|Super + Shift + U|to-hidden")
 bind("SUPER + mouse:272", d.window.drag(),
   "Move windows|Move with the mouse|Super + left button", { mouse = true })
 bind("SUPER + mouse:273", d.window.resize(),
   "Move windows|Resize|Super + right button", { mouse = true })
 
 -- ── This window ─────────────────────────────────────────────────────────
-bind("SUPER + Q", mail.close, "This window|Close|Super + Q")
-bind("SUPER + SHIFT + Q", d.window.kill(), "This window|Force it to close|Super + Shift + Q")
-bind("SUPER + T", d.window.float({ action = "toggle" }), "This window|Float|Super + T")
-bind("SUPER + J", d.layout("togglesplit"), "This window|Turn the split|Super + J")
-bind("SUPER + CTRL + F", d.window.fullscreen({ mode = "maximized" }), "This window|Maximize|Super + Ctrl + F")
+bind("SUPER + Q", mail.close, "This window|Close|Super + Q|close")
+bind("SUPER + SHIFT + Q", d.window.kill(), "This window|Force it to close|Super + Shift + Q|kill")
+bind("SUPER + T", d.window.float({ action = "toggle" }), "This window|Float|Super + T|float")
+bind("SUPER + J", d.layout("togglesplit"), "This window|Turn the split|Super + J|split")
+bind("SUPER + CTRL + F", d.window.fullscreen({ mode = "maximized" }), "This window|Maximize|Super + Ctrl + F|maximize")
 bind("SUPER + SHIFT + F", d.window.fullscreen({ mode = "fullscreen" }),
-  "This window|Full screen|Super + Shift + F")
+  "This window|Full screen|Super + Shift + F|fullscreen")
 
 -- ── Open ──────────────────────────────────────────────────────────────────
-bind("SUPER + SPACE", panel("launcher"), "Open|Launcher and calculator|Super + Space")
-bind("SUPER + A", panel("menu"), "Open|All the applications|Super + A")
-bind("SUPER + Return", run("kitty"), "Open|Terminal|Super + Enter")
+bind("SUPER + SPACE", panel("launcher"), "Open|Launcher and calculator|Super + Space|launcher")
+bind("SUPER + A", panel("menu"), "Open|All the applications|Super + A|apps")
+bind("SUPER + Return", run("kitty"), "Open|Terminal|Super + Enter|terminal")
 bind("SUPER + SHIFT + Return", d.workspace.toggle_special("terminal"),
-  "Open|Drop-down terminal|Super + Shift + Enter")
-bind("SUPER + B", run("xdg-open 'https://'"), "Open|Browser|Super + B")
-bind("SUPER + F", run("thunar"), "Open|Files|Super + F")
-bind("SUPER + E", mail.show, "Open|Thunderbird|Super + E")
-bind("SUPER + D", run("discord"), "Open|Discord|Super + D")
-bind("SUPER + C", run("claude-desktop"), "Open|Claude|Super + C")
-bind("SUPER + G", run("drg-web whatsapp"), "Open|WhatsApp|Super + G")
-bind("SUPER + SHIFT + M", panel("system"), "Open|What the computer is doing|Super + Shift + M")
+  "Open|Drop-down terminal|Super + Shift + Enter|drop-down")
+bind("SUPER + B", run("xdg-open 'https://'"), "Open|Browser|Super + B|browser")
+bind("SUPER + F", run("thunar"), "Open|Files|Super + F|files")
+bind("SUPER + E", mail.show, "Open|Thunderbird|Super + E|mail")
+bind("SUPER + D", run("discord"), "Open|Discord|Super + D|discord")
+bind("SUPER + C", run("claude-desktop"), "Open|Claude|Super + C|claude")
+bind("SUPER + G", run("drg-web whatsapp"), "Open|WhatsApp|Super + G|whatsapp")
+bind("SUPER + SHIFT + M", panel("system"), "Open|What the computer is doing|Super + Shift + M|system")
 
 -- ── System ────────────────────────────────────────────────────────────────
-bind("SUPER + Escape", panel("power"), "System|Power menu|Super + Esc")
-bind("CTRL + ALT + L", run("drg lock"), "System|Lock|Ctrl + Alt + L")
-bind("SUPER + SHIFT + N", panel("notices"), "System|Notifications|Super + Shift + N")
-bind("SUPER + CTRL + N", run("drg panel quiet"), "System|Do not disturb|Super + Ctrl + N")
-bind("SUPER + ALT + V", panel("clipboard"), "System|Clipboard|Super + Alt + V")
-bind("SUPER + N", run("drg night-light toggle"), "System|Night light|Super + N")
-bind("SUPER + SHIFT + SPACE", panel("themes"), "System|Change the wallpaper|Super + Shift + Space")
-bind("SUPER + CTRL + T", run("drg theme next"), "System|Change the theme|Super + Ctrl + T")
-bind("SUPER + V", panel("sound"), "System|Sound|Super + V")
-bind("SUPER + CTRL + G", run("drg game toggle"), "System|Game mode|Super + Ctrl + G")
-bind("SUPER + SHIFT + O", panel("settings"), "System|Quick settings|Super + Shift + O")
-bind("SUPER + H", panel("help"), "System|This help|Super + H")
-bind("CTRL + ALT + Delete", run("drg logout"), "System|Log out|Ctrl + Alt + Del")
+bind("SUPER + Escape", panel("power"), "System|Power menu|Super + Esc|power")
+bind("CTRL + ALT + L", run("drg lock"), "System|Lock|Ctrl + Alt + L|lock")
+bind("SUPER + SHIFT + N", panel("notices"), "System|Notifications|Super + Shift + N|notices")
+bind("SUPER + CTRL + N", run("drg panel quiet"), "System|Do not disturb|Super + Ctrl + N|quiet")
+bind("SUPER + ALT + V", panel("clipboard"), "System|Clipboard|Super + Alt + V|clipboard")
+bind("SUPER + N", run("drg night-light toggle"), "System|Night light|Super + N|night-light")
+bind("SUPER + SHIFT + SPACE", panel("themes"), "System|Change the wallpaper|Super + Shift + Space|wallpapers")
+bind("SUPER + CTRL + T", run("drg theme next"), "System|Change the theme|Super + Ctrl + T|next-theme")
+bind("SUPER + V", panel("sound"), "System|Sound|Super + V|sound")
+bind("SUPER + CTRL + G", run("drg game toggle"), "System|Game mode|Super + Ctrl + G|game")
+bind("SUPER + SHIFT + O", panel("settings"), "System|Quick settings|Super + Shift + O|settings")
+bind("SUPER + H", panel("help"), "System|This help|Super + H|help")
+bind("CTRL + ALT + Delete", run("drg logout"), "System|Log out|Ctrl + Alt + Del|logout")
 
 -- ── Screenshots ───────────────────────────────────────────────────────────────
-bind("SUPER + SHIFT + S", run("drg capture annotate"), "Screenshots|Capture and annotate|Super + Shift + S")
-bind("SUPER + F6", run("drg capture screen"), "Screenshots|Whole screen|Super + F6")
-bind("SUPER + SHIFT + F6", run("drg capture area"), "Screenshots|An area|Super + Shift + F6")
-bind("ALT + F6", run("drg capture window"), "Screenshots|Active window|Alt + F6")
-bind("SUPER + SHIFT + T", run("drg capture text"), "Screenshots|Copy the text of an area|Super + Shift + T")
-bind("SUPER + SHIFT + R", run("drg capture record"), "Screenshots|Record the screen, and stop|Super + Shift + R")
+bind("SUPER + SHIFT + S", run("drg capture annotate"), "Screenshots|Capture and annotate|Super + Shift + S|capture-annotate")
+bind("SUPER + F6", run("drg capture screen"), "Screenshots|Whole screen|Super + F6|capture-screen")
+bind("SUPER + SHIFT + F6", run("drg capture area"), "Screenshots|An area|Super + Shift + F6|capture-area")
+bind("ALT + F6", run("drg capture window"), "Screenshots|Active window|Alt + F6|capture-window")
+bind("SUPER + SHIFT + T", run("drg capture text"), "Screenshots|Copy the text of an area|Super + Shift + T|capture-text")
+bind("SUPER + SHIFT + R", run("drg capture record"), "Screenshots|Record the screen, and stop|Super + Shift + R|record")
 bind("SUPER + Print", run("drg capture screen"))
 bind("SUPER + SHIFT + Print", run("drg capture area"))
 bind("ALT + Print", run("drg capture window"))
@@ -143,3 +155,14 @@ bind("XF86MonBrightnessUp", script("brightness.sh", "5%+"), nil, with(repeats))
 bind("XF86MonBrightnessDown", script("brightness.sh", "5%-"), nil, with(repeats))
 bind("XF86KbdBrightnessUp", run("brightnessctl -d '*kbd_backlight' set 10%+"), nil, with(repeats))
 bind("XF86KbdBrightnessDown", run("brightnessctl -d '*kbd_backlight' set 10%-"), nil, with(repeats))
+
+-- While Settings waits for the keys of a shortcut, none of the above runs and it gets them
+-- all. Esc, or the panel going away for whatever reason, brings them back.
+hl.define_submap("drg-keys", function()
+  hl.bind("Escape", d.submap("reset"), { non_consuming = true })
+end)
+hl.on("layer.closed", function(layer)
+  if layer.namespace == "drg-panel" and hl.get_current_submap() == "drg-keys" then
+    hl.dispatch(d.submap("reset"))
+  end
+end)

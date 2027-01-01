@@ -5,6 +5,7 @@ use std::fmt::Write;
 use crate::{
     Res, hello,
     settings::{Animations, Entrance, Prefs, SIDES, Travel},
+    shortcuts::Keys,
     system,
     wallpapers::Wallpaper,
     paths::{self, Paths},
@@ -109,6 +110,8 @@ pub fn hyprland(t: &Theme, a: &Prefs, game: bool) -> String {
     put("invert_mouse_scroll", a.invert_mouse_scroll.to_string());
     let gestures: Vec<String> = a.gestures().iter().map(|(name, job)| format!("{name} = {}", lua(job))).collect();
     put("gestures", format!("{{ {} }}", gestures.join(", ")));
+    let shortcuts: Vec<String> = a.shortcuts.iter().map(|(name, keys)| format!("[{}] = {}", lua(name), lua(&Keys::parse(keys).map_or_else(String::new, |k| k.hyprland())))).collect();
+    put("shortcuts", format!("{{ {} }}", shortcuts.join(", ")));
     r.push_str("}\n");
     r
 }
