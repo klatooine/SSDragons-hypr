@@ -646,7 +646,8 @@ mod tests {
         let rules = include_str!("../../../system/72-drg-mouse.rules");
         let mut there: Vec<&str> = rules.split("0003:046D:").skip(1).filter_map(|r| r.get(..4)).collect();
         let mut here: Vec<String> = MODELS.iter().flat_map(|m| [m.wireless, m.cable]).map(|n| format!("{n:04X}")).collect();
-        (there.sort_unstable(), here.sort_unstable());
+        there.sort_unstable();
+        here.sort_unstable();
         assert_eq!(there, here);
     }
 
