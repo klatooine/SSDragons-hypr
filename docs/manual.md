@@ -51,6 +51,14 @@ with Enter.
 `Super + W`, or three fingers down, shows a picture of each workspace. Click one, or use the arrows and
 Enter; the last one is new. The pictures are taken when it opens and stay in memory.
 
+`Alt + Tab` shows a picture of each window, of all the workspaces, with the last ones used first and the
+number of the workspace of each one. Keep Alt down and press Tab to go on, or Shift + Tab to go back; the
+arrows work too. Letting go of Alt jumps to the chosen window, a click jumps to any of them, and Esc stays
+where you were. A quick `Alt + Tab` goes to the window before without showing anything. What is in a hidden
+workspace only appears while that workspace is in view.
+
+![Alt + Tab with six windows open](../art/screenshots/alt-tab.jpg)
+
 ## Power menu
 
 `Super + Esc`. Type to filter: `res` leaves Restart, and Enter runs it without asking again. The English
@@ -416,6 +424,7 @@ vulnerabilities once a week:
 (cd rust && cargo test --workspace && cargo clippy --workspace --all-targets)
 tests/installer.sh
 lua5.4 tests/shortcuts.lua
+lua5.4 tests/switcher.lua
 ```
 
 These two are run by hand, from the root of the repo:

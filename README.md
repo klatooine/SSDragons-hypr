@@ -25,6 +25,8 @@ screen and animated wallpapers are written in Rust, on iced and wgpu. It does no
 | **Supersonic Dragons**: 16-band equalizer | **Ember**: notifications |
 | ![Overview of all the workspaces](art/screenshots/workspaces.jpg) | ![Lock screen in Neon Tokyo](art/screenshots/lock.jpg) |
 | Workspace overview | Lock screen |
+| ![Alt + Tab with a picture of each window](art/screenshots/alt-tab.jpg) | |
+| `Alt + Tab` | |
 
 The screenshots come from a test session, with made-up networks, mail and events.
 
@@ -123,6 +125,7 @@ no shaders or other code.
 |---|---|
 | `Super + Space` | launcher and calculator |
 | `Super + A` | all the applications |
+| `Alt + Tab` | the windows, with a picture of each one |
 | `Super + W` | all the workspaces |
 | `Super + Enter` | terminal |
 | `Super + Shift + Enter` | drop-down terminal |
