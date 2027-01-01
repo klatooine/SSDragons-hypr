@@ -29,6 +29,7 @@ SIGNERS="${DRG_SIGNERS:-/etc/drg/signers}" # who may sign a new version: system/
 AUR="${DRG_AUR:-https://aur.archlinux.org}"
 WAKE_CPUS=/usr/local/lib/drg/wake-cpus.sh
 FIREWALL_HELPER=/usr/local/lib/drg/firewall.sh
+BOOT_IMAGE=/usr/local/lib/drg/boot-image.sh
 FIREWALL_POLICY=/usr/share/polkit-1/actions/com.ssdragons.drg.policy
 CAMERA=/usr/local/lib/drg/camera.sh
 CAMERA_RULES=/etc/udev/rules.d/72-drg-camera.rules
@@ -611,6 +612,7 @@ services() {
   put 644 "$REPO/system/drg-updates.timer" /etc/systemd/system/drg-updates.timer
   put 644 "$REPO/system/drg.rules" /etc/polkit-1/rules.d/50-drg.rules
   put 755 "$REPO/system/firewall.sh" "$FIREWALL_HELPER"
+  put 755 "$REPO/system/boot-image.sh" "$BOOT_IMAGE"
   put 644 "$REPO/system/com.ssdragons.drg.policy" "$FIREWALL_POLICY"
   root systemctl daemon-reload
   try "$(t "Updates")" root systemctl enable --now drg-updates.timer

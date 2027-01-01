@@ -41,7 +41,8 @@ The installer asks for the language (English or Spanish), keyboard, weather city
 1. Installs the packages and builds the Rust programs into `/usr/local/bin`.
 2. Links `~/.config/hypr` to `~/drg/hypr`. An existing one is renamed to `hypr.before-drg-<date>`.
 3. Enables the services, including a daily check for updates and another of the disks and the firmware.
-4. Sets up the login screen (greetd) and the boot screen (Plymouth), if you said yes to them.
+4. Sets up the login screen (greetd) and the boot screen (Plymouth), if you said yes to them. Its
+   [picture](docs/manual.md#startup-picture) can be changed.
 5. Installs the applications you ticked. The [list](docs/manual.md#applications) comes with most of them
    ticked, so read it before accepting.
 

@@ -59,6 +59,7 @@ use drg_core::{
     system, calc, camera::{self, Camera}, capture::{self, Recording}, game, night,
     i18n::{self, t, tf},
     apply::{self, run_quiet},
+    bootimage,
     settings::{self as prefs, Place, Prefs},
     shortcuts::{self, Action},
     weather::Weather,
@@ -96,6 +97,8 @@ const UNDO: &[&str] = &["kitty", "--hold", "--title", drg_core::NAME, "drg", "un
 const BACKUP: &[&str] = &["pika-backup"];
 /// The questions of the installer about the applications.
 const APPS: &[&str] = &["kitty", "--title", drg_core::NAME, "drg", "install"];
+/// All of its questions.
+const INSTALLER: &[&str] = &["kitty", "--title", drg_core::NAME, "sh", "-c", "bash \"${DRG_REPO:-$(readlink -f ~/.config/hypr)/..}/install.sh\"; read -r _"];
 
 type Piece<'a> = Element<'a, Message>;
 
@@ -569,7 +572,7 @@ fn open_panel(i: &mut Shell, p: Panel) -> Task<Message> {
         Panel::Settings => {
             read_shortcuts(i);
             i.touchpad = system::has_touchpad();
-            Task::batch([settings::load(), look_for_apps(i.app_photos.clone()), thumbnails(i), settings::look_for(i.set.section)])
+            Task::batch([settings::load(), look_for_apps(i.app_photos.clone()), thumbnails(i), settings::look_for(i, i.set.section)])
         }
         _ => Task::none(),
     };
@@ -666,7 +669,10 @@ fn arrive(i: &mut Shell, notice: Notice) -> Task<Message> {
 
 /// Prepares them in another thread the first time they are needed.
 fn thumbnails(i: &mut Shell) -> Task<Message> {
-    let all = wallpapers::of(&i.e.theme);
+    let mut all = wallpapers::of(&i.e.theme);
+    if i.set.section == Section::Startup {
+        all.extend(bootimage::own(&i.paths));
+    }
     shrink_all(i, all)
 }
 
@@ -916,7 +922,7 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
             take_turns(i);
             let reminders = calendar::remind(i);
             // A picture added to the folder shows up while looking.
-            if i.open.is_some_and(|(_, p)| p == Panel::Settings) && i.set.section == Section::Themes {
+            if i.open.is_some_and(|(_, p)| p == Panel::Settings) && matches!(i.set.section, Section::Themes | Section::Startup) {
                 return Task::batch([reminders, thumbnails(i)]);
             }
             return reminders;

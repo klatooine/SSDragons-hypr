@@ -11,6 +11,7 @@ What each part does, how to change it and what it does not cover. To install, se
 [shortcuts](#shortcuts) ·
 [monitors](#monitors) ·
 [themes and wallpapers](#themes-and-wallpapers) ·
+[startup picture](#startup-picture) ·
 [night light](#night-light) ·
 [sound](#sound) ·
 [captures](#captures) ·
@@ -144,6 +145,23 @@ its wallpapers, except the ones you added or changed.
 
 They have no animated scene of their own: drg moves the wallpaper slowly instead. The login screen cannot read
 your folder, so with one of these themes it shows Space. [How to send yours](../gallery/README.md#sending-yours).
+
+## Startup picture
+
+Settings, Startup, changes the picture of the boot screen: the dragon, the green dragon, a wallpaper of the
+theme in use or one of your own. Yours are the pictures in `~/Documents/wallpapers/startup`. One without a
+background, such as a logo, takes the place of the dragon; any other fills the screen.
+
+![Settings, Startup, with a picture chosen](../art/screenshots/startup.jpg)
+
+It asks for your password and makes the startup files again, which takes about a minute: do not turn the
+computer off meanwhile. If they cannot be made, the previous picture comes back. The dragon is never replaced:
+if yours could not be read, it is what shows, and the password of an encrypted disk is asked for all the same.
+
+![The password of an encrypted disk, over a picture](../art/screenshots/startup-password.jpg)
+
+From a terminal: `drg boot-image picture.jpg`, or `drg boot-image default`. It needs the boot screen of drg,
+which the installer offers.
 
 ## Night light
 
