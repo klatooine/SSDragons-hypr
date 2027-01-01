@@ -418,3 +418,21 @@ fn the_bar_can_be_read() {
         assert!(c.alert.contrast(c.panel) >= 4.5, "{}: the alert", t.id);
     }
 }
+
+#[test]
+fn the_first_kame_house_gives_way_to_ours() {
+    let d = tempfile::tempdir().unwrap();
+    let r = paths(d.path());
+    let find = || theme::all(&r).unwrap().0.into_iter().find(|t| t.id == "dragon-ball").unwrap();
+    let own = r.wallpapers.join("dragon-ball");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join(".given"), "kame-house.jpg\n").unwrap();
+    // The one drg gave is only in the history of the repo: see `DRG_RETIRED` above.
+    let old = std::env::var_os("DRG_RETIRED").map(|f| std::path::PathBuf::from(f).join("kame-house.jpg"));
+    if let Some(old) = old.filter(|f| f.is_file()) {
+        fs::copy(old, own.join("kame-house.jpg")).unwrap();
+    }
+    assert_eq!(wallpapers::hand_out(&find()).unwrap(), 1);
+    let files: Vec<_> = wallpapers::of(&find()).into_iter().map(|w| w.file).collect();
+    assert_eq!(files, ["our-kame-house.jpg"]);
+}

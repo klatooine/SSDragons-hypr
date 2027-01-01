@@ -43,5 +43,5 @@ normal = ["#17294a", "#ff6a6a", "#7fd67a", "#ffc04d", "#5cb4ff", "#ff8fd0", "#4f
 bright = ["#6482b0", "#ff9292", "#a5e8a0", "#ffd685", "#90cdff", "#ffb3e0", "#8aeaea", "#fff6e6"]
 
 [scene]
-base = "wallpapers/kame-house.jpg"
+base = "wallpapers/our-kame-house.jpg"
 mask = "scene/mask.png"

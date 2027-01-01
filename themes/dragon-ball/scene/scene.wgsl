@@ -8,7 +8,9 @@ const BY_NIGHT = 68.;
 const LIGHT = 100.;
 /// What the cloud takes to cross the sky.
 const CROSSING = 15.;
-const ASPECT = vec2f(1.599, 1.);
+const ASPECT = vec2f(1.6, 1.);
+/// Where the sea begins, in the picture.
+const HORIZON = .64;
 
 // The flying cloud is made of balls: where each one is, how big, and how near.
 const BODY = 9;
@@ -73,7 +75,7 @@ fn flight(uv: vec2f, s: f32, back: bool, height: f32, size: f32, dust: ptr<funct
     if behind > .02 && behind < .5 {
         let was = height + .035 * sin((s - behind * CROSSING / 1.42) * .9) + behind * .06;
         let band = exp(-pow((uv.y - was) / (size * .32), 2.)) * smoothstep(.5, .05, behind);
-        let q = vec2f(x * 1.599, uv.y) * 95.;
+        let q = vec2f(x * ASPECT.x, uv.y) * 95.;
         let cell = floor(q);
         let h = hash2(cell);
         let l = fract(q) - vec2f(h, hash2(cell.yx)) * .6 - .2;
@@ -94,10 +96,15 @@ fn scene(p: vec2f, px: vec2f) -> vec3f {
     let gust = .4 + .6 * noise(vec2f(d.t * .3, 4.));
     let sway = sin(d.t * 1.1 + uv.x * 9.) + .45 * sin(d.t * 2.7 + uv.x * 60. + uv.y * 45.);
     uv += mask(uv).r * gust * sway * vec2f(.0017, .0008);
+    // The turtle swims and the boat rocks, each at its own pace.
+    let afloat = mask(uv).a;
+    let near = step(.72, uv.y);
+    let beat = d.t * mix(1.7, 1.05, near);
+    uv += afloat * mix(.35, 1., near) * vec2f(.0022 * sin(beat * .5) + .0010 * sin(beat + uv.x * 60.) * near, .0034 * sin(beat + uv.x * 14.));
     let m = mask(uv);
 
     // The sea: small waves, longer the nearer they are.
-    let deep = clamp((uv.y - .505) / .495, 0., 1.);
+    let deep = clamp((uv.y - HORIZON) / (1. - HORIZON), 0., 1.);
     let q = vec2f(uv.x * 26., uv.y * mix(260., 75., sqrt(deep)));
     let wave = noise(q + vec2f(d.t * .5, -d.t * .9)) + noise(q * 2.1 + vec2f(-d.t * .7, -d.t * 1.3)) * .5 - .75;
     uv += m.g * wave * vec2f(.0035, .0045) * (.15 + deep);
@@ -121,23 +128,24 @@ fn scene(p: vec2f, px: vec2f) -> vec3f {
     let gray = luma(c);
     if night > 0. {
         // What is blue below the horizon: closer to the shore than the mask.
-        let sea = max(smoothstep(.0, .16, c.b - c.r) * smoothstep(.503, .507, uv.y), m.g);
-        let sky = mix(vec3f(.006, .012, .045), vec3f(.035, .050, .125), smoothstep(.0, .5, uv.y)) + vec3f(.055, .065, .11) * smoothstep(.45, 1., gray) * (.5 + uv.y);
+        let sea = max(smoothstep(.0, .16, c.b - c.r) * smoothstep(HORIZON - .002, HORIZON + .002, uv.y), m.g);
+        let sky = mix(vec3f(.006, .012, .045), vec3f(.035, .050, .125), smoothstep(.0, HORIZON, uv.y)) + vec3f(.055, .065, .11) * smoothstep(.45, 1., gray) * (.5 + uv.y);
         c = mix(mix(c, vec3f(gray), .45) * vec3f(.10, .15, .27) * (1. - .55 * sea), sky, m.b);
         let q = uv * ASPECT * 46.;
         let cell = floor(q);
         let h = hash2(cell + 3.);
         let l = fract(q) - vec2f(hash2(cell.yx + 9.), h) * .7 - .15;
         let star = step(.70, h) * exp(-dot(l, l) * mix(900., 260., smoothstep(.9, 1., h))) * (.6 + .4 * sin(d.t * (1. + 2. * h) + h * 70.));
-        c += vec3f(.75, .85, 1.) * star * m.b * smoothstep(.9, .35, gray) * smoothstep(.5, .3, uv.y);
+        c += vec3f(.75, .85, 1.) * star * m.b * smoothstep(.9, .35, gray) * smoothstep(HORIZON, .4, uv.y);
     }
 
     // Somebody is home.
-    let panes = window_light(uv, vec2f(.5045, .5385), vec2f(.0195, .028), .0016)
-        + window_light(uv, vec2f(.4030, .5400), vec2f(.0155, .031), .0016)
-        + window_light(uv, vec2f(.4132, .3910), vec2f(.0045, .014), .0014);
-    let around = window_light(uv, vec2f(.5045, .5385), vec2f(.0195, .028), .05)
-        + window_light(uv, vec2f(.4030, .5400), vec2f(.0155, .031), .05);
+    let round_ = length((uv - vec2f(.5820, .4780)) * ASPECT);
+    let panes = window_light(uv, vec2f(.5344, .5962), vec2f(.0085, .0250), .0016)
+        + window_light(uv, vec2f(.6276, .5962), vec2f(.0098, .0268), .0016)
+        + smoothstep(.0185, .0165, round_);
+    let around = window_light(uv, vec2f(.5344, .5962), vec2f(.0085, .0250), .05)
+        + window_light(uv, vec2f(.6276, .5962), vec2f(.0098, .0268), .05) + exp(-round_ * round_ * 500.) * .7;
     c += (1. - m.b) * (1. - m.g) * vec3f(1., .56, .18) * (min(panes, 1.) * (.45 + gray * .8) + around * gray * .30);
     c = mix(day, c, night);
 

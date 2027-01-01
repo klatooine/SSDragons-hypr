@@ -56,9 +56,10 @@ const FIRST: [&str; 9] =
     ["cabin.jpg", "tokyo-1.jpg", "tokyo-2.jpg", "matrix-1.jpg", "ember-1.jpg", "arctic-1.jpg", "hills.jpg", "de_dust-1.jpg", "supersonic-1.jpg"];
 
 /// Pictures that drg gave and no longer wants: theme, name, size and `fnv` of what it gave.
-const RETIRED: [(&str, &str, u64, u64); 2] = [
+const RETIRED: [(&str, &str, u64, u64); 3] = [
     ("blade-rainner", "4-weary-runner.webp", 161574, 0x3c627482880552e1),
     ("blade-rainner", "6-wet-alley.webp", 302482, 0x9bde9ebb4ccf5451),
+    ("dragon-ball", "kame-house.jpg", 1128952, 0x81012e74f5efcb8e),
 ];
 
 /// FNV-1a: enough to know our own picture from another, not to trust a file.

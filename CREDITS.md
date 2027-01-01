@@ -20,7 +20,7 @@ The animated scenes of both are ours.
 | Neon Tokyo, `tokyo-2.jpg` | [StockCake](https://stockcake.com/es/i/noches-de-ne%C3%B3n-en-tokio_4599431_1978739), made with AI | [CC0](https://stockcake.com/info/license) |
 | Space, `crew-cabin.jpg` | made for this theme with [Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | MIT, like the code |
 | de_dust, `de_dust-1.jpg` | made for this theme with [Qwen-Image](https://huggingface.co/Qwen/Qwen-Image) | MIT, like the code |
-| Dragon Ball, `kame-house.jpg` | a 3D picture of the Kame House, handed to us as free to use; we do not know its author | its author's: the MIT license of this repo does not cover it |
+| Dragon Ball, `our-kame-house.jpg` | made for this theme with [Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | MIT, like the code |
 
 Those of Ember, Arctic and "Your wallpaper" were drawn for this repo.
 

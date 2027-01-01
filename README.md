@@ -80,7 +80,7 @@ wallpaper and the screensaver.
 | de_dust | cut | dust, lamps and a bomb being defused |
 | Supersonic Dragons | cut | a synthwave grid and sonic booms |
 | Blade Rainner | round | rain and fog on a street at night |
-| Dragon Ball | round | the Kame House by day and by night, and a golden cloud that flies past |
+| Dragon Ball | round | the Kame House by day and by night, a turtle and a golden cloud that flies past |
 | Your wallpaper | round | takes its colors from any picture you choose |
 
 <details>
