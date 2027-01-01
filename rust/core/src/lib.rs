@@ -8,6 +8,7 @@ pub mod agenda;
 pub mod apply;
 pub mod battery;
 pub mod boot;
+pub mod bootimage;
 pub mod capture;
 pub mod calc;
 pub mod camera;

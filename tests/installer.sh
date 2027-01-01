@@ -337,6 +337,33 @@ check "with the kernel just updated, it waits for the restart" grep -qx ENABLED=
 unset -f uname
 check "and without an ssh server its port stays closed" no grep -q "22/tcp" "$CALLS"
 
+# ── The picture of the boot screen ──
+# What Settings calls, in a system of its own where making the startup files only notes it down.
+boot="$work/boot"; ply="$boot/usr/share/plymouth/themes/drg"
+mkdir -p "$ply" "$boot/boot" "$work/bootbin"; cp "$repo"/system/plymouth/* "$ply/"
+printf '#!/bin/sh\necho "${PLY:-drg}"\n' >"$work/bootbin/plymouth-set-default-theme"
+printf '#!/bin/sh\necho "made with $(cd "$PLYDIR" && echo own-*)" >>"$CALLS"\n[ -z "${BROKEN:-}" ] || [ "$(wc -l <"$CALLS")" -gt 1 ]\n' >"$work/bootbin/limine-mkinitcpio"
+chmod +x "$work"/bootbin/*
+picture() { : >"$CALLS"; PATH="$work/bootbin:$PATH" DRG_ROOT="$boot" PLYDIR="$ply" bash <(sed '/^export PATH=/d' "$repo/system/boot-image.sh") "$@" 2>/dev/null; }
+logo="$repo/system/plymouth/logo.png"
+picture set picture <"$logo"; check "a picture goes beside the logo" test "$?/$(cat "$CALLS")" = "0/made with own-picture.png"
+check "and the logo stays as it was" cmp -s "$logo" "$ply/logo.png"
+BROKEN=1 picture set logo <"$repo/system/plymouth/dot.png"
+check "if the startup files fail, the one before comes back, and they are made again" test "$?/$(paste -sd'|' "$CALLS")" = "1/made with own-logo.png|made with own-picture.png"
+check "being the same one" cmp -s "$logo" "$ply/own-picture.png"
+unchanged() { [[ ! -s "$CALLS" ]] && cmp -s "$logo" "$ply/own-picture.png" && [[ ! -e "$ply/own-logo.png" ]]; }
+echo junk | picture set picture; check "what is no PNG changes nothing" test "$?" = 2; check "nothing at all" unchanged
+head -c 5000 "$logo" | picture set logo; check "nor does half a PNG" test "$?" = 2; check "nothing either" unchanged
+{ cat "$logo"; head -c 9000000 /dev/zero; tail -c 12 "$logo"; } | picture set picture; check "nor one too big" test "$?" = 2; check "and it stays" unchanged
+{ head -c 16 "$logo"; printf '\0\0\377\377'; tail -c +21 "$logo"; } | picture set picture; check "nor one too wide" test "$?" = 2
+PLY=spinner picture set default; check "with another boot screen it touches nothing" test "$?" = 3; check "not even the picture" unchanged
+truncate -s 900T "$boot/boot/initramfs-linux.img" 2>/dev/null || truncate -s 8T "$boot/boot/initramfs-linux.img"
+picture set default; check "without room it touches nothing" test "$?" = 4; check "and the picture stays" unchanged
+rm "$boot/boot/initramfs-linux.img"
+picture set default; check "the logo of drg comes back" test "$?/$(cat "$CALLS")/$(cd "$ply" && echo own-*)" = "0/made with own-*/own-*"
+for bad in ../x "picture logo" ""; do picture set "$bad" <"$logo"; check "refuses \"$bad\"" test "$?" = 2; done
+check "the password is ready before any picture is read" awk '/SetDisplayPasswordFunction/ { ready = 1 } /own-(logo|picture)\.png"\)/ { if (!ready) exit 1; seen = 1 } END { exit !seen }' "$repo/system/plymouth/drg.script"
+
 # ── Pika Backup ──
 : >"$CALLS"
 ( LOG=/dev/null DRY=0 CHOSEN_APPS=pika CHOSEN_WEBAPPS=""; opens() { :; }; apps ) >/dev/null 2>&1

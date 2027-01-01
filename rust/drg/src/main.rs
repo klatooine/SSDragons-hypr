@@ -12,7 +12,7 @@ use std::{
 use drg_core::{
     Failure, Res,
     apply::{apply, load, run_quiet, tell},
-    boot, calc, camera, capture, equalizer::Equalizer, gallery, game, hello, i18n, night,
+    boot, bootimage::{self, Failed}, calc, camera, capture, equalizer::Equalizer, gallery, game, hello, i18n, night,
     paths::{self, Paths},
     settings::{self, Prefs},
     shortcuts::{self, Action, Keys},
@@ -60,6 +60,9 @@ Look
 Every boot
   drg boot-theme fixed|random
   drg boot-wallpaper fixed|random     always among those of the theme
+  drg boot-image                  the picture of the boot screen
+  drg boot-image <picture>|default
+                                  changes it, with your password; it takes about a minute
 Idle
   drg screensaver 5|10|15|show    minutes, or show it now
   drg lock-after 0|5|10           minutes after the screensaver; 0 is both at once
@@ -244,6 +247,8 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
                 wallpapers::hand_out(&t)?;
                 println!("{}", t.own.display());
             }
+            let startup = bootimage::folder(paths);
+            fs::create_dir_all(&startup).map_err(|e| Failure(format!("{}: {e}", startup.display())))?;
         }
         ["language", which] => {
             let all = i18n::all(paths);
@@ -314,6 +319,19 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
         }
         ["boot-theme", how @ ("fixed" | "random")] => set("boot_theme", (*how).into())?,
         ["boot-wallpaper", how @ ("fixed" | "random")] => set("boot_wallpaper", (*how).into())?,
+        ["boot-image"] => println!("{}", bootimage::current().map_or("default".into(), |(_, p)| p.display().to_string())),
+        ["boot-image", which] => {
+            let picture = if *which == "default" { None } else { Some(bootimage::prepare(Path::new(which))?) };
+            bootimage::set(picture.as_ref()).map_err(|e| {
+                Failure::from(match e {
+                    Failed::NotAllowed => "Nothing has changed: it needs the password of someone who can use sudo.",
+                    Failed::NotInUse => "Nothing has changed: the boot screen of SSDragons-hypr is not in use. The installer sets it up.",
+                    Failed::NoRoom => "Nothing has changed: there is no room left in the startup partition.",
+                    Failed::Other => "The startup files could not be made, so the picture there was before is back.",
+                })
+            })?;
+            println!("Ready for the next time the computer starts.");
+        }
         ["screensaver", "show"] => {
             Command::new("drg-scene").spawn().map_err(|e| Failure(format!("Cannot open drg-scene: {e}")))?;
         }
