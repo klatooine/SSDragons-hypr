@@ -265,6 +265,7 @@ fi
 : >"$CALLS"
 ( LOG=/dev/null DRY=0 CHOSEN_APPS=docker CHOSEN_WEBAPPS=""; opens() { :; }; apps ) >/dev/null 2>&1
 check "Docker comes with Compose" grep -q "sudo pacman -S .* docker docker-compose" "$CALLS"
+check "and with its window" grep -qx "Exec=drg-docker" "$HOME/.local/share/applications/drg-docker.desktop"
 check "and waits for the first order" grep -qx "sudo systemctl enable --now docker.socket" "$CALLS"
 check "nobody becomes root through it" no grep -qE "usermod|gpasswd|groupadd" "$CALLS"
 

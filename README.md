@@ -146,11 +146,13 @@ the workspaces. The vertical swipes and the four-finger ones [can be changed](do
 Settings, Applications, also turns web pages into applications, such as Apple Music: they
 [open with Firefox, without tabs or address bar](docs/manual.md#web-pages-as-applications).
 
+Docker has [its own window](docs/manual.md#docker), with containers, images, volumes, networks and disk space.
+
 Most settings are also commands, such as `drg night-light sun` or `drg equalizer rock`. `drg help` lists them.
 
 ## Architecture
 
-About 17,000 lines of Rust, with `unsafe_code = "forbid"` in the workspace.
+About 18,500 lines of Rust, with `unsafe_code = "forbid"` in the workspace.
 
 | Program | Draws | Wayland protocol | Talks to |
 |---|---|---|---|
@@ -158,6 +160,7 @@ About 17,000 lines of Rust, with `unsafe_code = "forbid"` in the workspace.
 | `drg-scene` | animated wallpaper and screensaver, 30 fps | wlr-layer-shell | wgpu |
 | `drg-lock` | lock screen | ext-session-lock | PAM |
 | `drg-greeter` | login screen | wlr-layer-shell | greetd |
+| `drg-docker` | the Docker window | Wayland window | `drg-docker-root`, as root, through a pipe |
 | `drg` | nothing, it is the command | | the others, over a socket |
 
 The wallpaper stays still on battery and in game mode. If the login screen fails, a text one takes its
@@ -166,7 +169,7 @@ place. If the lock screen fails, `hyprlock` does.
 | Folder | |
 |---|---|
 | [`hypr`](hypr) | Hyprland configuration, in Lua: shortcuts, rules, gestures, permissions, one file per computer |
-| [`rust`](rust) | the programs: `core`, `shell`, `scenes`, `lock` and `drg` |
+| [`rust`](rust) | the programs: `core`, `shell`, `scenes`, `lock`, `docker` and `drg` |
 | [`rust/vendor`](rust/vendor) | patched `iced_wgpu`, `layershellev` and `sessionlockev`, with [the reasons](rust/vendor/README.md) |
 | [`themes`](themes) | colors, shapes, wallpapers and shaders |
 | [`gallery`](gallery) | where the themes of other people are, and how to send one |
