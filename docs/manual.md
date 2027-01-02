@@ -255,7 +255,7 @@ The list goes by sections. Move with the arrows or `j` and `k`; `Space` ticks, `
 
 | | |
 |---|---|
-| Ticked | Claude, Firefox, uBlock Origin, Thunderbird, Bitwarden, Nextcloud, Pika Backup, ONLYOFFICE, Discord, Loupe, firewall, printers, Docker, NetBird, QIDI Studio, Steam, CachyOS gaming packages, [ssct](https://github.com/klatooine/ssct) (SteelSeries headsets), WhatsApp |
+| Ticked | Claude, Firefox, uBlock Origin, Thunderbird, Bitwarden, Nextcloud, Pika Backup, [LocalSend](https://localsend.org), ONLYOFFICE, Discord, Loupe, firewall, printers, Docker, NetBird, QIDI Studio, Steam, CachyOS gaming packages, [ssct](https://github.com/klatooine/ssct) (SteelSeries headsets), WhatsApp |
 | Not ticked | VLC, Papers, LibreOffice, AutoFirma, [th-linux-lcd](https://github.com/klatooine/th-linux-lcd) (Thermaltake screen; ticked if there is one), Telegram, YouTube, Gmail, Google Calendar |
 | Terminal tools | vim, GitHub CLI, base-devel, openssh, ripgrep, fd, fzf, btop, unzip, man-db; all ticked |
 
@@ -468,6 +468,7 @@ ufw, on by default. Incoming connections are blocked and outgoing ones are allow
 - NetBird's interface, which has its own access rules.
 - Docker's networks, from the containers to this computer.
 - From the local network, the replies of printers and of computers with shared folders.
+- From the local network, port 53317 (TCP and UDP), if LocalSend is ticked. It closes when you untick it.
 - ssh, if its server was already on.
 
 Settings, Firewall, turns it on and off, allows ssh and Steam Remote Play, and opens other ports for the

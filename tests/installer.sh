@@ -322,6 +322,14 @@ CHOSEN_APPS="firewall netbird docker printers qidi" OLD_APPS="firewall" YES=1 wa
 v6() { grep -c fe80 <<<"$(ETC="$fire/etc" PROC_IPV6="$1" CHOSEN_APPS=firewall firewall_rules)"; }
 check "IPv6 too, where ufw takes it" test "$(v6 "$work")/$(v6 /nowhere)/$(mkdir -p "$fire/etc/default"; echo IPV6=no >"$fire/etc/default/ufw"; v6 "$work")" = 2/0/0
 check "a rule is only given once" no grep -q "^ufw allow" "$CALLS"
+sends() { grep -cE "^ufw $1 in proto (tcp|udp) from .* to any port 53317" "$CALLS"; }
+check "without LocalSend its port stays closed" no grep -q 53317 "$fire/done"
+CHOSEN_APPS="firewall localsend" OLD_APPS="firewall" YES=1 wall firewall
+check "LocalSend opens it, for the local network only" test "$(sends allow)/$(grep -c 53317 "$CALLS")" = 6/12
+CHOSEN_APPS=firewall wall remove_app localsend
+check "and it closes when LocalSend goes" test "$(sends "--force delete allow")/$(grep -c 53317 "$fire/done")" = 6/0
+CHOSEN_APPS="firewall localsend" OLD_APPS="firewall" YES=1 wall firewall
+check "and opens again if it comes back" test "$(sends allow)" = 6
 CHOSEN_APPS="" wall remove_app firewall
 check "unticking it turns it off, and ufw stays" bash -c 'grep -qx "ufw disable" "$1" && ! grep -q pacman "$1"' sh "$CALLS"
 CHOSEN_APPS=firewall OLD_APPS=firewall YES=1 wall firewall
@@ -694,6 +702,7 @@ if ((EUID != 0)); then
   check "goes back with the tool of the boot menu" bash -c 'grep -q "sudo limine-snapper-restore" <<<"$1"' sh "$(copies "$work/snapper" --undo)"
   check "and says so when there is nowhere to go back" no copies "$work/none" --undo
   check "ONLYOFFICE comes by default" grep -q onlyoffice-bin "$work/dry"
+  check "and LocalSend" grep -qE "pacman .* localsend$" "$work/dry"
   check "and LibreOffice only if it is chosen" no grep -q libreoffice "$work/dry"
   check "the dry run includes the Claude app" grep -q claude-desktop/build.sh "$work/dry"
 fi
