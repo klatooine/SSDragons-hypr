@@ -147,6 +147,27 @@ check "fills in the gap" test "$(tf "Not done: {}" "a & b")" = "Sin hacer: a & b
 check "does not touch the default applications without a new answer" no test -s "$CALLS"
 
 check "offers what is new since the last time" test "$(OFFERED="vim fzf" checklist x "vim" "vim|on|x" "fzf|on|x" "nextcloud|on|x" "lcd|off|x")" = "vim nextcloud"
+check "the sections are not applications" no grep -q "  \|^ \| $" <<<"$(YES=1 checklist x - "${APPS[@]}")"
+check "nor are they written down as offered" no grep -q "  " <<<"$(OFFERED=x YES=1 WHAT=apps; ask >/dev/null 2>&1; echo "$OFFERED")"
+# The questions, in a terminal of their own. ui_ask reads and draws on /dev/tty.
+cat >"$work/question" <<'END'
+t() { printf %s "$1"; }
+source "$repo/system/ui.sh"
+ui_ask "$kind" x "$current" "" One a A b B "" Two c C >"$answer"
+END
+presses() ( # KEYS KIND CURRENT: with two sections, of a b and of c
+  export kind="$2" current="$3" answer="$work/answer" repo
+  printf '%b' "$1" | script -qec "bash '$work/question'" /dev/null >/dev/null
+  cat "$answer"
+)
+check "starts on the first application, not on its section" test "$(presses ' \r' many "")" = a
+check "j goes down, over the title of a section" test "$(presses 'jj \r' many "")" = c
+check "and stops at the end" test "$(presses 'jjjjj \r' many a)" = "a c"
+check "k goes up, and stops at the start" test "$(presses 'jjkkkk \r' many "b c")" = "a b c"
+check "so do the arrows" test "$(presses '\e[B\e[B\e[A \r' many "")" = b
+check "also with a single answer" test "$(presses 'jk\r' one b)" = b
+check "a text can have a j and a k" test "$(presses 'jk\r' text "")" = jk
+
 # ── Applications that are unticked ──
 unticked() ( # OLD NEW yes|no
   YES=0 REMOVE="$4" OLD_APPS="$1" CHOSEN_APPS="$2"
