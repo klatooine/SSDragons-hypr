@@ -642,7 +642,7 @@ services() {
   webcam
   try "$(t "Devices")" devices
   # The bar does its job now, with the same settings. The program stays.
-  if systemctl --user is-enabled --quiet ssct.service 2>/dev/null; then try ssct run systemctl --user disable --now ssct.service; fi
+  if compgen -G "$CONFIG/systemd/user/*.wants/ssct.service" >/dev/null; then try ssct run systemctl --user disable --now ssct.service; fi
   wifi_sleep
   fast_wake
 }
@@ -978,7 +978,8 @@ policy() { # firefox|thunderbird CHANGE
 
 # Only the starting point: what you change in its settings wins. Always in the bar, no
 # reminders of its own, because drg gives them, no button that closes it by accident, no
-# welcome page in the place of the message, and a list with names instead of addresses in two lines, as rust/core/src/mail.css expects.
+# welcome page in the place of the message, and a list with names instead of addresses in
+# two lines, as rust/core/src/mail.css expects.
 MAIL_DEFAULTS='({"mail.biff.show_tray_icon_always": true, "calendar.alarms.show": false, "mail.tabs.drawInTitlebar": false,
   "mail.threadpane.cardsview.rowcount": 2, "mail.addressDisplayFormat": 2, "mailnews.start_page.enabled": false,
   "mail.shell.checkDefaultClient": false} | map_values({Value: ., Status: "default"}))'
