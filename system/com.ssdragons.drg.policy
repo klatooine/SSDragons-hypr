@@ -29,6 +29,19 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/drg/firewall.sh</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">change</annotate>
   </action>
+  <!-- Once each time its window opens. Whoever talks to Docker can become root, so it always asks. -->
+  <action id="com.ssdragons.drg.docker">
+    <description>See and change what Docker runs</description>
+    <description xml:lang="es">Ver y cambiar lo que ejecuta Docker</description>
+    <message>Talking to Docker needs your password</message>
+    <message xml:lang="es">Para hablar con Docker hace falta tu contraseña</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/drg/docker</annotate>
+  </action>
   <action id="com.ssdragons.drg.boot-image">
     <description>Change the startup picture</description>
     <description xml:lang="es">Cambiar la imagen de arranque</description>

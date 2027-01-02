@@ -259,7 +259,7 @@ fn screensaver_and_lock() {
 /// Every text the desktop shows, found in the code itself.
 fn texts_in_code() -> Vec<String> {
     let mut found = Vec::new();
-    let mut dirs = vec![repo().join("rust/shell/src"), repo().join("rust/lock/src"), repo().join("rust/core/src")];
+    let mut dirs = vec![repo().join("rust/shell/src"), repo().join("rust/lock/src"), repo().join("rust/core/src"), repo().join("rust/docker/src")];
     while let Some(dir) = dirs.pop() {
         for e in fs::read_dir(dir).unwrap().flatten() {
             if e.path().is_dir() {
