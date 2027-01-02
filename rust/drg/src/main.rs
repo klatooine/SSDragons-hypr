@@ -84,7 +84,7 @@ Other
   drg update                      update everything: system, applications and drg
   drg firmware                    update the firmware, asking before each one
   drg undo                        go back to how the system was before an update
-  drg capture area|screen|window|annotate|text|record
+  drg capture copy|area|screen|window|annotate|text|record
                                   record again stops the recording
   drg apply                       apply everything again
   drg logout";

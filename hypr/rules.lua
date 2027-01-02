@@ -56,6 +56,9 @@ end)
 -- The wallpaper does not animate on reload.
 hl.layer_rule({ name = "still-wallpaper", match = { namespace = "^drg-wallpaper$" }, no_anim = true })
 
+-- The veil of the captures: fading, it would show in them, and blink on changing what is chosen.
+hl.layer_rule({ name = "capture", match = { namespace = "^selection$" }, no_anim = true })
+
 -- What shows behind the bar and the panels is blurred.
 hl.layer_rule({ name = "panels", match = { namespace = "^drg-(bar|panel|toast)$" }, blur = true, ignore_alpha = 0.3 })
 

@@ -128,7 +128,8 @@ bind("SUPER + H", panel("help"), "System|This help|Super + H|help")
 bind("CTRL + ALT + Delete", run("drg logout"), "System|Log out|Ctrl + Alt + Del|logout")
 
 -- ── Screenshots ───────────────────────────────────────────────────────────────
-bind("SUPER + SHIFT + S", run("drg capture annotate"), "Screenshots|Capture and annotate|Super + Shift + S|capture-annotate")
+bind("SUPER + SHIFT + S", run("drg capture copy"), "Screenshots|Copy an area, or a window with Space|Super + Shift + S|capture-copy")
+bind("SUPER + SHIFT + A", run("drg capture annotate"), "Screenshots|Capture and annotate|Super + Shift + A|capture-annotate")
 bind("SUPER + F6", run("drg capture screen"), "Screenshots|Whole screen|Super + F6|capture-screen")
 bind("SUPER + SHIFT + F6", run("drg capture area"), "Screenshots|An area|Super + Shift + F6|capture-area")
 bind("ALT + F6", run("drg capture window"), "Screenshots|Active window|Alt + F6|capture-window")
@@ -170,6 +171,13 @@ if switch then
   local back = switcher.back(switch)
   switcher.bind(switch, back, not used[back] and not taken[back])
 end
+
+-- While something is chosen for a capture (rust/core/src/capture.rs), the space bar changes
+-- between an area and a window. If nothing is being chosen any more, it leaves, as Esc does.
+hl.define_submap("drg-capture", function()
+  hl.bind("SPACE", run([[if ! pkill -USR1 -x slurp; then hyprctl dispatch "hl.dsp.submap('reset')"; fi]]), { ignore_mods = true })
+  hl.bind("Escape", d.submap("reset"), { ignore_mods = true, non_consuming = true })
+end)
 
 -- While Settings waits for the keys of a shortcut, none of the above runs and it gets them
 -- all. Esc, or the panel going away for whatever reason, brings them back.

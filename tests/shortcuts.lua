@@ -31,7 +31,8 @@ local function is(bound, keys, name) return (bound[keys] or ""):match("|" .. nam
 
 local usual = load_with({})
 check("the usual ones", is(usual, "SUPER + B", "browser") and is(usual, "SUPER + F", "files"))
-check("Esc leaves the submap", usual["drg-keys"]["Escape"])
+check("Esc leaves the submaps", usual["drg-keys"]["Escape"] and usual["drg-capture"]["Escape"])
+check("Space while capturing", usual["drg-capture"]["SPACE"])
 
 local b = load_with({ browser = "SUPER + I" })
 check("a new one, and the old one free", is(b, "SUPER + I", "browser") and not b["SUPER + B"])
