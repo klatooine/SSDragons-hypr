@@ -27,6 +27,7 @@ pub mod settings;
 pub mod shortcuts;
 pub mod sun;
 pub mod system;
+pub mod testpage;
 pub mod theme;
 pub mod wallpapers;
 pub mod weather;

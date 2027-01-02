@@ -5,12 +5,17 @@ use std::{
     collections::HashSet,
     fs,
     io::Write,
-    path::Path,
     process::{Command, Output, Stdio},
     thread,
     time::Duration,
 };
 
+use drg_core::{
+    Failure, apply,
+    i18n::t,
+    paths::{self, Paths},
+    testpage,
+};
 use iced::futures::Stream;
 use serde_json::Value;
 
@@ -473,10 +478,20 @@ pub fn cancel(id: &str) -> Result<(), Failed> {
     order("cancel", &["-a", id])
 }
 
+/// The dragon and what computer this is.
 pub fn test_page(id: &str) -> Result<(), Failed> {
-    let all = ["/usr/share/cups/data/default-testpage.pdf", "/usr/share/cups/data/testprint"];
-    let page = all.into_iter().find(|p| Path::new(p).exists()).ok_or(Failed::Other)?;
-    order("lp", &["-d", id, page])
+    let name = ask(id).and_then(|a| from_json(&a, None)).map_or_else(|| id.to_owned(), |q| q.name);
+    let written = || {
+        let paths = Paths::from_env()?;
+        let file = paths.state.join("testpage.pdf");
+        paths::write_file(&file, &testpage::page(&paths, &apply::load(&paths)?.1, &name)?)?;
+        Ok(file)
+    };
+    let file = written().map_err(|e: Failure| {
+        eprintln!("{e}");
+        Failed::Other
+    })?;
+    order("lp", &["-d", id, "-t", t("Test page"), "-o", "fit-to-page", "--", &file.to_string_lossy()])
 }
 
 #[cfg(test)]

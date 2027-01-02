@@ -1,6 +1,10 @@
 //! What a new terminal says: the dragon and the computer, with as much of both as fits.
 
-use std::{os::unix::process::CommandExt, process::Command};
+use std::{
+    io::Write,
+    os::unix::process::CommandExt,
+    process::{Command, Stdio},
+};
 
 use serde_json::{Value, json};
 
@@ -32,13 +36,11 @@ pub fn choose(columns: u16, rows: u16) -> Layout {
     }
 }
 
-/// The settings of fastfetch for this theme.
-fn config(theme: &Theme, full: bool) -> String {
-    let c = &theme.colors;
-    let rgb = |c: Color| format!("38;2;{};{};{}", c.r, c.g, c.b);
+/// What is told about the computer, as fastfetch wants it asked.
+fn modules(theme: &Theme, full: bool) -> Vec<Value> {
     let line = |kind: &str, key: &str, format: &str| json!({ "type": kind, "key": key, "format": format });
     let plain = |kind: &str, key: &str| json!({ "type": kind, "key": key });
-    let mut all: Vec<Value> = vec![json!({ "type": "title", "color": { "user": rgb(c.accent), "at": rgb(c.muted), "host": rgb(c.accent) } }), json!("separator")];
+    let mut all = Vec::new();
     all.push(json!({ "type": "custom", "key": t("Desktop"), "format": crate::NAME }));
     all.push(line("os", t("System"), "{pretty-name}"));
     if full {
@@ -62,6 +64,15 @@ fn config(theme: &Theme, full: bool) -> String {
     all.push(line("memory", t("Memory"), used));
     all.push(json!({ "type": "disk", "key": t("Disk"), "folders": "/", "format": "{size-used} / {size-total} ({size-percentage})" }));
     all.push(line("battery", t("Battery"), "{capacity}"));
+    all
+}
+
+/// The settings of fastfetch for this theme.
+fn config(theme: &Theme, full: bool) -> String {
+    let c = &theme.colors;
+    let rgb = |c: Color| format!("38;2;{};{};{}", c.r, c.g, c.b);
+    let mut all: Vec<Value> = vec![json!({ "type": "title", "color": { "user": rgb(c.accent), "at": rgb(c.muted), "host": rgb(c.accent) } }), json!("separator")];
+    all.extend(modules(theme, full));
     if full {
         all.push(json!("break"));
         all.push(json!({ "type": "colors", "symbol": "circle" }));
@@ -86,6 +97,20 @@ pub fn write(paths: &Paths, theme: &Theme) -> Res<()> {
         paths::write_file(&paths.state.join(file(full)), &config(theme, full))?;
     }
     Ok(())
+}
+
+/// The same, as names and values, for what is not a terminal. Empty without fastfetch.
+pub fn about(theme: &Theme) -> Vec<(String, String)> {
+    // The shell would be the program that asks.
+    let all: Vec<Value> = modules(theme, true).into_iter().filter(|m| m["type"] != "shell").collect();
+    let config = json!({ "logo": null, "display": { "separator": "\t", "pipe": true }, "modules": all }).to_string();
+    let answer = || {
+        let mut asks = Command::new("fastfetch").args(["--config", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+        asks.stdin.take()?.write_all(config.as_bytes()).ok()?;
+        Some(asks.wait_with_output().ok()?.stdout)
+    };
+    let text = answer().unwrap_or_default();
+    String::from_utf8_lossy(&text).lines().filter_map(|l| l.split_once('\t')).map(|(k, v)| (k.trim().to_owned(), v.trim().to_owned())).collect()
 }
 
 /// Says it and ends. Only comes back if something fails.

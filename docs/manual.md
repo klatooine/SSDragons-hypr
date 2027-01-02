@@ -332,6 +332,11 @@ Most printers need no driver, and Gutenprint covers many older ones. "Other sett
 
 ![Settings, Printers, with made-up printers](../art/screenshots/printers.jpg)
 
+The test page has the dragon of the terminal in the colors of the theme, a summary of the computer and a strip
+with the inks. It says the same as `drg hello`, without the shell: no user, computer name or address.
+
+![The test page, with made-up data](../art/screenshots/test-page.jpg)
+
 ## Docker
 
 Comes with Compose and Buildx, and is used with `sudo`: nobody is added to the `docker` group, because its
