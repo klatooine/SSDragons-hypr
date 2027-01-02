@@ -133,7 +133,7 @@ no shaders or other code.
 | `Super + Shift + Enter` | drop-down terminal |
 | `Super + B` / `F` / `E` | browser, files, mail |
 | `Super + V` | sound output, input and equalizer |
-| `Super + Shift + S` | capture an area and draw on it |
+| `Super + Shift + S` | copy an area of the screen, or a window with `Space` |
 | `Super + Shift + R` | record the screen; again to stop |
 | `Super + Shift + T` | copy the text inside an area of the screen (OCR) |
 | `Super + Ctrl + G` | game mode: no effects, no animated wallpaper, no notifications |

@@ -208,12 +208,15 @@ output stereo. Screen recordings take the sound from before the equalizer.
 
 | Keys | |
 |---|---|
-| `Super + Shift + S` | an area, to draw on it |
+| `Super + Shift + S` | copy an area, without saving a file |
+| `Super + Shift + A` | an area, to draw on it |
 | `Super + F6` or `Super + Print` | the whole screen |
 | `Super + Shift + F6` or `Super + Shift + Print` | an area |
 | `Alt + F6` or `Alt + Print` | the active window |
 | `Super + Shift + T` | copy the text of an area, in Spanish or English; tesseract reads it on your computer |
 | `Super + Shift + R` | record an area, or a whole screen with a click; again, or the red mark in the bar, to stop |
+
+Wherever an area is chosen, `Space` changes to choosing a window, and back. `Esc` cancels.
 
 Recordings have the sound of the computer and never the microphone.
 
