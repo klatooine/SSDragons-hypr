@@ -1,9 +1,9 @@
 //! The bar at the top.
 
 use iced::{
-    Alignment::Center,
-    Color, Length,
-    widget::{Space, column, container, image, responsive, row, svg},
+    Alignment::{Center, End},
+    Color, Length, Padding,
+    widget::{Space, column, container, image, responsive, row, stack, svg},
 };
 use shell::{
     tray::Picture,
@@ -143,7 +143,7 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
     });
     let right = right
         .push(container(rule).padding([0, 7]))
-        .push(button(ico::GEAR, None, Message::Toggle(Panel::Settings)))
+        .push(gear(i))
         .push(button(ico::PADLOCK, None, Message::Session(&["drg", "lock"])))
         .push(button(ico::POWER, None, Message::Toggle(Panel::Power)));
 
@@ -162,6 +162,19 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
     });
     let wallpaper = e.translucent(c.bar);
     container(column![strip, edge]).width(Length::Fill).height(Length::Fill).style(move |_| container::Style::default().background(wallpaper)).into()
+}
+
+/// The cog, with how many updates are waiting, if there are any.
+fn gear(i: &Shell) -> Piece<'_> {
+    let (e, c) = (&i.e, &i.e.theme.colors);
+    let cog: Piece<'_> = icon(ico::GEAR, 19.0, color(c.text)).into();
+    let inner: Piece<'_> = match i.updates.pending.len() {
+        0 => cog,
+        // Over its corner, so that it still is a cog.
+        n => stack![container(cog).padding(Padding { top: 3.0, right: match n { 0..=9 => 11.0, 10..=99 => 16.0, _ => 24.0 }, ..Padding::ZERO }), container(e.badge(n)).width(Length::Fill).align_x(End)].into(),
+    };
+    let inner = container(inner).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0);
+    container(e.piece(SMALL).hover(color(c.raised)).on_press(Message::Toggle(Panel::Settings)).around(inner)).center_y(BAR_HEIGHT as f32).into()
 }
 
 fn short(name: &str) -> String {

@@ -626,7 +626,8 @@ pub fn view(i: &Shell) -> Piece<'_> {
     for s in Section::ALL.into_iter().filter(|s| *s != Section::Touchpad || i.touchpad) {
         let (name, drawing) = s.name();
         let col = if s == i.set.section { c.accent } else { c.text };
-        let cells = row![icon(drawing, 19.0, color(col)), e.label(name, 16.0, col, true)].spacing(14).align_y(Center).padding([0, 14]).height(34).width(Length::Fill);
+        let waiting = Some(i.updates.pending.len()).filter(|n| s == Section::Updates && *n > 0);
+        let cells = row![icon(drawing, 19.0, color(col)), e.label(name, 16.0, col, true)].push(waiting.map(|_| gap())).push(waiting.map(|n| e.badge(n))).spacing(14).align_y(Center).padding([0, 14]).height(34).width(Length::Fill);
         sections = sections.push(e.piece(CONTROL).fill(if s == i.set.section { color(c.raised) } else { Color::TRANSPARENT }).hover(color(c.raised)).on_press(send(Event::Go(s))).around(cells));
     }
     let mut inner = column![].spacing(18);

@@ -360,8 +360,8 @@ it. If you open the AppImage from a terminal, set the variable yourself.
 
 `drg update` updates the system, the applications and drg, in that terminal. Settings, Updates, opens it too.
 
-**Daily check.** [`system/updates.sh`](../system/updates.sh) looks for updates once a day and the bar shows
-them. Fixes that Arch rates high or critical are installed on their own, unless they need the kernel, the
+**Daily check.** [`system/updates.sh`](../system/updates.sh) looks for updates once a day. Settings,
+in the bar, and its Updates section show how many are waiting, without counting drg itself. Fixes that Arch rates high or critical are installed on their own, unless they need the kernel, the
 drivers or a package that would break another. Arch does not support partial updates, so a full `drg update`
 is still the better choice. Arch's [security tracker](https://security.archlinux.org) is kept by hand and
 misses many recent problems. The automatic fixes and the daily notice can be turned off in Settings, Updates.

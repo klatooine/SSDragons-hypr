@@ -14,6 +14,7 @@ use iced::{
     widget::{
         Action, Canvas, Stack, Text,
         canvas::{self, Frame, Geometry, Path, Stroke, Style, gradient::Linear},
+        container,
         text,
     },
 };
@@ -140,6 +141,14 @@ impl Look {
         let c = &self.theme.colors;
         let (background, hover) = if active { (c.accent, c.accent) } else { (c.raised, c.line) };
         self.piece(CONTROL).fill(color(background)).hover(color(hover)).on_press(m).around(content)
+    }
+
+    /// How many things are waiting, over what they wait in.
+    pub fn badge<'a, M: Clone + 'a>(&self, n: usize) -> Element<'a, M> {
+        let c = &self.theme.colors;
+        let text = if n > 99 { "99+".to_owned() } else { n.to_string() };
+        let number = self.label(text, 11.0, c.ink, true).line_height(1.0);
+        self.piece(Shape(8.0, 4.0)).fill(color(c.accent)).around(container(number).padding([2, 5]))
     }
 
     /// A mark with slanted sides, for the workspaces of the Tokyo theme.
