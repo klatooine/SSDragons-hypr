@@ -248,6 +248,7 @@ translate the right-hand side. The tests report anything missing.
 
 `drg install`, or Settings, Applications. It installs what you tick. Unticking something ticked before
 uninstalls it, after asking; its files and settings stay. Anything installed another way is left alone.
+The list goes by sections. Move with the arrows or `j` and `k`; `Space` ticks, `Enter` goes on and `Esc` goes back.
 
 | | |
 |---|---|

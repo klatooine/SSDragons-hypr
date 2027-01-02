@@ -38,23 +38,27 @@ ui_close() { printf '\e[0m\e]111\a\e[?25h\e[?1049l' >/dev/tty 2>/dev/null || tru
 
 # ui_ask KIND TITLE CURRENT [KEY TEXT]...
 # KIND: one (a single answer), many (as many as you like; CURRENT is a list) or text.
+# With an empty KEY, TEXT is the title of a section: it is drawn, but never chosen.
 ui_ask() {
   local LC_ALL=C.UTF-8
-  local kind="$1" title="$2" current="$3" keys=() texts=() ticked=() at=0 top=0 i
+  local kind="$1" title="$2" current="$3" keys=() texts=() ticked=() at=0 top=0 titles=0 i
   shift 3
   while (($#)); do
     keys+=("$1") texts+=("$2")
-    if [[ "$kind" == many ]]; then
+    if [[ -z "$1" ]]; then
+      ticked+=(0) titles=$((titles + 1))
+    elif [[ "$kind" == many ]]; then
       if [[ " $current " == *" $1 "* ]]; then ticked+=(1); else ticked+=(0); fi
     elif [[ "$1" == "$current" ]]; then
       at=$((${#keys[@]} - 1))
     fi
     shift 2
   done
-  local count=${#keys[@]} key rest room head lines page mark style value="$current" hint
+  local count=${#keys[@]} key rest room head lines page mark style value="$current" hint gaps
+  while ((at < count - 1)) && [[ -z "${keys[at]}" ]]; do at=$((at + 1)); done
   case "$kind" in
-    one) hint="$(t "Up and down to move · Enter to go on · Esc to go back")" ;;
-    many) hint="$(t "Up and down to move · Space to tick · Enter to go on · Esc to go back")" ;;
+    one) hint="$(t "Arrows or j k to move · Enter to go on · Esc to go back")" ;;
+    many) hint="$(t "Arrows or j k to move · Space to tick · Enter to go on · Esc to go back")" ;;
     *) hint="$(t "Enter to go on · Esc to go back")" ;;
   esac
   while true; do
@@ -64,12 +68,17 @@ ui_ask() {
     room=$((UI_ROWS - head - 5))
     ((room >= 3)) || room=3
     ((room <= count)) || room=$count
+    # A line before each section, if there is room for everything.
+    gaps=0
+    ((titles == 0 || UI_ROWS - head - 5 < count + titles - 1)) || gaps=$((titles - 1))
     ((at >= top)) || top=$at
+    # The first of a section brings its title along.
+    if ((at == top && at > 0)) && [[ -z "${keys[at - 1]}" ]]; then top=$((at - 1)); fi
     ((at < top + room)) || top=$((at - room + 1))
     page="$(
       printf '\e[H%s' "$UI_PAGE"
       # In the middle, a little above.
-      for ((i = (UI_ROWS - head - room - 4) / 3; i > 0; i--)); do ui_line "" ""; done
+      for ((i = (UI_ROWS - head - room - gaps - 4) / 3; i > 0; i--)); do ui_line "" ""; done
       ui_line "$UI_ACCENT"$'\e[1m' "SSDragons-hypr${UI_STEP:+  $UI_STEP}"
       ui_line "" ""
       for i in "${lines[@]}"; do ui_line $'\e[1m' "$i"; done
@@ -77,8 +86,17 @@ ui_ask() {
         ui_line "" ""
         ui_line "$UI_CHOSEN" " $UI_POINT ${value}_"
       else
-        if ((top > 0)); then ui_line "$UI_MUTED" "   $UI_UP"; else ui_line "" ""; fi
+        # Above, which section the first line belongs to.
+        mark="" i=$top
+        while ((i > 0)) && [[ -n "${keys[i]}" ]]; do i=$((i - 1)); done
+        ((i == top)) || [[ -n "${keys[i]}" ]] || mark="  ${texts[i]}"
+        if ((top > 0)); then ui_line "$UI_MUTED" "   $UI_UP$mark"; else ui_line "" ""; fi
         for ((i = top; i < top + room; i++)); do
+          if [[ -z "${keys[i]}" ]]; then
+            ((gaps == 0 || i == 0)) || ui_line "" ""
+            ui_line "$UI_ACCENT" "${texts[i]}"
+            continue
+          fi
           if [[ "$kind" == many ]]; then
             ((ticked[i])) && mark="$UI_ON" || mark="$UI_OFF"
           else
@@ -100,6 +118,9 @@ ui_ask() {
       IFS= read -rsn2 -t 0.05 rest </dev/tty || true
       key+="$rest"
     fi
+    if [[ "$kind" != text ]]; then
+      case "$key" in k) key=$'\e[A' ;; j) key=$'\e[B' ;; esac
+    fi
     case "$key" in
       $'\e' | $'\e[D') return "$UI_BACK" ;;
       "")
@@ -114,8 +135,10 @@ ui_ask() {
         esac
         return 0
         ;;
-      $'\e[A' | $'\eOA') ((at = at > 0 ? at - 1 : at)) || true ;;
-      $'\e[B' | $'\eOB') ((at = at < count - 1 ? at + 1 : at)) || true ;;
+      $'\e[A' | $'\eOA')
+        for ((i = at - 1; i >= 0; i--)); do if [[ -n "${keys[i]}" ]]; then at=$i; break; fi; done ;;
+      $'\e[B' | $'\eOB')
+        for ((i = at + 1; i < count; i++)); do if [[ -n "${keys[i]}" ]]; then at=$i; break; fi; done ;;
       $'\x7f' | $'\b') [[ "$kind" != text ]] || value="${value%?}" ;;
       $'\e'*) ;;
       *)

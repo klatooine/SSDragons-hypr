@@ -70,30 +70,38 @@ TOOLS=(
   "unzip|on|zip files"
   "man-db|on|manuals (man)"
 )
+# Without a name, the title of a section.
 APPS=(
-  "claude|on|Claude, the app (Super + C)"
+  "|Internet"
   "firefox|on|Firefox, web browser"
   "ublock|on|uBlock Origin, blocks ads and trackers in Firefox"
   "thunderbird|on|Thunderbird, mail"
-  "bitwarden|on|Bitwarden, passwords, with its Firefox extension"
+  "discord|on|Discord"
+  "|Documents and files"
+  "onlyoffice|on|ONLYOFFICE, documents, spreadsheets and presentations"
+  "libreoffice|off|LibreOffice, documents, spreadsheets and presentations"
+  "papers|off|Papers, PDF reader"
+  "autofirma|off|AutoFirma, to sign for the Spanish administration, with the FNMT's program for its certificate"
   "nextcloud|on|Nextcloud, your files"
   "pika|on|Pika Backup, copies of your files"
-  "onlyoffice|on|ONLYOFFICE, documents, spreadsheets and presentations"
-  "discord|on|Discord"
+  "|Pictures and video"
   "loupe|on|Loupe, photo viewer"
+  "vlc|off|VLC, video"
+  "|Security and network"
+  "bitwarden|on|Bitwarden, passwords, with its Firefox extension"
   "firewall|on|Firewall, closes the computer to the network (ufw)"
-  "printers|on|Printers, with CUPS"
-  "docker|on|Docker, containers, with Docker Compose"
   "netbird|on|NetBird, private network"
-  "qidi|on|QIDI Studio, 3D printing"
+  "|Development"
+  "claude|on|Claude, the app (Super + C)"
+  "docker|on|Docker, containers, with Docker Compose"
+  "|Games"
   "steam|on|Steam"
   "gaming|on|CachyOS gaming packages: Proton, Lutris, Heroic..."
+  "|Devices"
+  "printers|on|Printers, with CUPS"
+  "qidi|on|QIDI Studio, 3D printing"
   "ssct|on|ssct, SteelSeries headsets"
   "lcd|off|th-linux-lcd, the Thermaltake screen"
-  "vlc|off|VLC, video"
-  "papers|off|Papers, PDF reader"
-  "libreoffice|off|LibreOffice, documents, spreadsheets and presentations"
-  "autofirma|off|AutoFirma, to sign for the Spanish administration, with the FNMT's program for its certificate"
 )
 # name | recommended | title | address | icon
 WEBAPPS=(
@@ -165,12 +173,13 @@ menu() {
 yesno() { menu "$1" "$2" yes "$(t "Yes")" no "$(t "No")"; } # TITLE CURRENT(yes|no)
 
 # checklist TITLE CHOSEN|- "name|on|text"...   With "-", the recommended ones. What was
-# not on offer the last time is ticked, or not, as recommended.
+# not on offer the last time is ticked, or not, as recommended. "|text" titles a section.
 checklist() {
   local title="$1" chosen="$2" item name recommended text list=() default=()
   shift 2
   for item in "$@"; do
     IFS='|' read -r name recommended text _ <<<"$item"
+    if [[ -z "$name" ]]; then list+=("" "$(t "$recommended")"); continue; fi
     if [[ "$chosen" != - ]] && in_list "$name" "$OFFERED"; then
       in_list "$name" "$chosen" && recommended=on || recommended=off
     fi
@@ -412,7 +421,7 @@ ask() {
   else
     ui_questions "${all[@]}" ask_start
   fi
-  for item in "${TOOLS[@]}" "${APPS[@]}" "${WEBAPPS[@]}"; do in_list "${item%%|*}" "$OFFERED" || OFFERED+=" ${item%%|*}"; done
+  for item in "${TOOLS[@]}" "${APPS[@]}" "${WEBAPPS[@]}"; do [[ "$item" == "|"* ]] || in_list "${item%%|*}" "$OFFERED" || OFFERED+=" ${item%%|*}"; done
 }
 
 # ── Steps ──────────────────────────────────────────────────────────────────
