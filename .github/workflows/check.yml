@@ -39,3 +39,11 @@ jobs:
       # Ubuntu keeps modprobe elsewhere.
       - run: sudo ln -sf /usr/sbin/modprobe /usr/bin/modprobe
       - run: systemd-analyze verify system/brcmfmac-sleep.service
+  hyprland:
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pacman -Syu --noconfirm --needed hyprland
+      # It does not run as root.
+      - run: useradd -m someone && setpriv --reuid someone --regid someone --init-groups tests/hyprland.sh

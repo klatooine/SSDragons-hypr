@@ -655,6 +655,7 @@ tests/installer.sh
 lua5.4 tests/shortcuts.lua
 lua5.4 tests/switcher.lua
 lua5.4 tests/mail.lua
+tests/hyprland.sh           # the real Hyprland reads the settings files; it opens nothing
 ```
 
 These two are run by hand, from the root of the repo:

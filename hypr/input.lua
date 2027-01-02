@@ -3,7 +3,8 @@ hl.config({
     kb_layout = require("theme").keyboard,
     natural_scroll = require("theme").invert_mouse_scroll, -- the mouse; the touchpad has its own
     sensitivity = require("theme").mouse_speed,
-    accel_profile = require("theme").mouse_acceleration and "" or "flat",
+    -- With acceleration it is left out: Hyprland refuses an empty one.
+    accel_profile = not require("theme").mouse_acceleration and "flat" or nil,
     left_handed = require("theme").left_handed,
     follow_mouse = 1,
     repeat_delay = 300,
