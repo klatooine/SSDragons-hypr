@@ -72,8 +72,9 @@ Games
   drg play <command>...           the same, only while that game runs
                                   Steam launch options: drg play %command%
 Other
-  drg panel <name>                launcher, menu, workspaces, calendar, system, themes, sound, settings,
-                                  power, notices, music, clipboard or help
+  drg panel <name>                launcher, menu, workspaces, calendar, system, sound, settings, power,
+                                  notices, music, clipboard, help or a page of the settings, such as
+                                  themes, monitors, mouse or updates
   drg system                      processor, graphics, memory, disk and watts
   drg calc <sum>
   drg app                         the web pages that are applications

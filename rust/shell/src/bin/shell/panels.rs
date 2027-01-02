@@ -145,6 +145,11 @@ fn launcher(i: &Shell) -> Piece<'_> {
                 let inner = row![app_icon(i, &a, 30.0), e.label(a.name.clone(), 18.0, c.text, true)].spacing(14).align_y(Center);
                 list = list.push(piece.on_press(Message::Launch(a)).around(line(inner)));
             }
+            Row::Option(o) => {
+                let words = column![e.label(o.name(), 16.0, c.text, true), e.label(format!("{} › {}", t("Settings"), o.section().name()), 13.0, c.muted, false)].spacing(1);
+                let inner = row![container(icon(ico::GEAR, 22.0, color(c.accent))).center_x(30), words].spacing(14).align_y(Center);
+                list = list.push(piece.on_press(Message::Option(o)).around(line(inner)));
+            }
             Row::File(f) => {
                 if !std::mem::replace(&mut has_files, true) {
                     list = list.push(container(e.label(t("Files and folders"), 14.0, c.accent, true)).padding(Padding { top: 8.0, bottom: 4.0, left: 18.0, right: 18.0 }));
@@ -321,8 +326,13 @@ fn power(i: &Shell) -> Piece<'_> {
 }
 
 pub fn list<'a>(i: &Shell, inner: impl Into<Piece<'a>>, height: f32) -> Piece<'a> {
+    list_called(i, "list", inner, height)
+}
+
+/// The same, with a name to scroll it by.
+pub fn list_called<'a>(i: &Shell, id: &'static str, inner: impl Into<Piece<'a>>, height: f32) -> Piece<'a> {
     let (knob, rule) = (color(i.e.theme.colors.line), scrollable::Scrollbar::new().width(6).scroller_width(6).spacing(8));
-    let l = scrollable(inner).direction(scrollable::Direction::Vertical(rule)).style(move |t, e| {
+    let l = scrollable(inner).id(id).direction(scrollable::Direction::Vertical(rule)).style(move |t, e| {
         let mut s = scrollable::default(t, e);
         s.container = container::Style::default();
         s.vertical_rail.background = None;

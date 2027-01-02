@@ -13,7 +13,7 @@ use shell::{
     printers::{self, Failed, Found, Printers, Queue, Trouble},
 };
 
-use super::{in_terminal, note, send, title};
+use super::{card, inset, missing, note, send};
 use crate::{
     Message, Piece, Shell,
     panels::{rule, small_button},
@@ -112,10 +112,10 @@ fn why(e: Failed) -> &'static str {
 pub fn view(i: &Shell) -> Piece<'_> {
     let s = &i.set.printers;
     let label = |text: &'static str| i.e.label(text, 16.0, i.e.theme.colors.muted, false);
-    let mut all = column![title(i, t("Printers"))].spacing(16);
+    let mut all = column![].spacing(16);
     let Some(now) = &s.now else { return all.push(note(i, t("Looking for printers..."), false)).into() };
     if !now.there {
-        return all.push(in_terminal(i, t("Printing is not installed"), t("Tick the printers in the list to have it"), t("Choose"), crate::APPS)).into();
+        return card(i, vec![inset(missing(i, t("Printing is not installed"), t("Tick the printers in the list to have it"), t("Choose"), crate::APPS))]);
     }
     if now.added.is_empty() {
         all = all.push(note(i, t("There is none yet. Choose yours below to add it."), false));
@@ -135,7 +135,7 @@ pub fn view(i: &Shell) -> Piece<'_> {
         note(i, t("The ones that you turn on or plug in show up here on their own."), false)
     });
     if std::path::Path::new(printers::MORE).exists() {
-        all = all.push(rule(i)).push(in_terminal(i, t("Other settings"), t("Add one by its address, choose its driver or see what waits"), t("Open"), MORE));
+        all = all.push(rule(i)).push(missing(i, t("Other settings"), t("Add one by its address, choose its driver or see what waits"), t("Open"), MORE));
     }
     all.into()
 }

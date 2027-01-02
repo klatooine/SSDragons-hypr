@@ -18,7 +18,7 @@ use shell::{
     look::{CONTROL, color},
 };
 
-use super::{note, send};
+use super::{note, options::Opt, send};
 use crate::{
     Message, Piece, Shell,
     panels::{entry, small_button},
@@ -141,7 +141,7 @@ pub fn update(s: &mut State, paths: &Paths, event: Event) -> Task<Message> {
 pub fn view(i: &Shell) -> Piece<'_> {
     let (e, c, s) = (&i.e, &i.e.theme.colors, &i.set.webapps);
     let mut all = column![
-        e.label(t("Web pages as applications"), 17.0, c.text, true),
+        e.label(Opt::WebApps.name(), 16.0, c.text, true),
         note(i, t("They open with Firefox in a window of their own, without tabs or address bar, and show up among the applications. Each one keeps its own session."), false),
     ]
     .spacing(12);

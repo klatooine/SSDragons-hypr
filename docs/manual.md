@@ -4,6 +4,7 @@ What each part does, how to change it and what it does not cover. To install, se
 [README](../README.md#install).
 
 **Desktop:**
+[settings](#settings) ·
 [launcher](#launcher) ·
 [applications and workspaces](#applications-and-workspaces) ·
 [power menu](#power-menu) ·
@@ -89,7 +90,7 @@ names work in every language.
 
 ## Touchpad
 
-Change the swipes in Settings, Touchpad, or with `drg gesture <which> <what>`. They act when the fingers
+Change the swipes in Settings, Devices, Touchpad, or with `drg gesture <which> <what>`. They act when the fingers
 lift; moving them back first cancels.
 
 | Swipe | Default |
@@ -103,21 +104,33 @@ lift; moving them back first cancels.
 
 They can also open the launcher, notifications or settings, make the window full screen, or close it.
 
+## Settings
+
+The cog of the bar, or `Super + Shift + Space`. There are seven sections, in alphabetical order, and each one
+has its pages at the top. A number on the cog and on System says how many updates are waiting.
+
+**Search.** Start typing, wherever you are in Settings. The arrows choose, Enter goes to the option and marks
+it, and those that are only on or off can be changed from the results. It knows other words too, in English and
+in Spanish: "hz", "raton", "wallpaper" or "cortafuegos" find theirs in either language. The launcher
+(`Super + Space`) also finds the options.
+
+![Searching in Settings](../art/screenshots/settings.jpg)
+
 ## Mouse and keyboard
 
-The mouse wheel comes inverted, as on a phone. The installer asks, and Settings, Keys and mouse, or
+The mouse wheel comes inverted, as on a phone. The installer asks, and Settings, Devices, Mouse, or
 `drg mouse-scroll normal` changes it. The touchpad is not affected.
 
-If a Mac has the `º` and `<` keys swapped, the same section swaps them back, only for the Apple keyboard.
+If a Mac has the `º` and `<` keys swapped, Settings, Devices, Keyboard, swaps them back, only for the Apple keyboard.
 
 ## Shortcuts
 
-`Super + H` lists them. To change one, open Settings, Shortcuts, click it and press the new keys: a letter,
-F1 to F12 or a key such as Space or Enter, with Super or Alt, and Ctrl or Shift if you like. If another
+`Super + H` lists them. To change one, open Settings, Apps and shortcuts, Shortcuts, click it and press
+the new keys: a letter, F1 to F12 or a key such as Space or Enter, with Super or Alt, and Ctrl or Shift if you like. If another
 shortcut has those keys, it asks before taking them. Any of them can also be left without keys, or go back to
 the ones it came with.
 
-![Settings, Shortcuts, asking about keys that are taken](../art/screenshots/shortcuts.jpg)
+![Settings, Shortcuts](../art/screenshots/shortcuts.jpg)
 
 **New shortcut for an application**, at the top, works with any in the menu: search for it, choose it
 and press its keys.
@@ -133,12 +146,12 @@ application, by its `.desktop` file. The rest of this manual gives the keys they
 
 ## Monitors
 
-Settings, Screen, draws the monitors. Drag each one to its place and turn it with the arrow in its corner;
+Settings, Screens, draws the monitors. Drag each one to its place and turn it with the arrow in its corner;
 the thick line marks its foot. Click one for its resolution, refresh rate and scale. A change has to be
 confirmed to be kept. Monitors are remembered by what they are, not by port, and the login screen uses the same
 layout.
 
-<img src="../art/screenshots/vertical.jpg" width="420" alt="A vertical monitor with Settings, Screen, open">
+<img src="../art/screenshots/vertical.jpg" width="420" alt="A vertical monitor with Settings, Screens, open">
 
 With two or more, any of them can be **fixed**: `Super + 1…0` and the other workspace shortcuts then act on
 the rest, and the fixed one keeps its windows. Move a window to it with the mouse or with
@@ -148,10 +161,10 @@ On a narrow screen the bar leaves out the graphics card, the disk and the song.
 
 ## Themes and wallpapers
 
-Settings, Themes, or `drg theme <name>`. The theme and the wallpaper can be fixed or random at each start.
+Settings, Appearance, or `drg theme <name>`. The theme and the wallpaper can be fixed or random at each start.
 Only the themes ticked there take part in the random rotation.
 
-The wallpaper changes by itself every 30 minutes, always among those of the theme in use. Settings, Themes, or
+The wallpaper changes by itself every 30 minutes, always among those of the theme in use. Settings, Appearance, or
 `drg wallpaper-every 15|30|off`, changes that. It waits while game mode is on.
 
 Wallpapers are the pictures in `~/Documents/wallpapers/<theme>`. Put one there, or run
@@ -164,7 +177,7 @@ Your own themes go in `~/.local/share/drg/themes/<name>`, with a name that drg d
 ### Themes of other people
 
 `drg theme gallery` lists the reviewed ones and `drg theme add <name>` installs one, which then shows up in
-Settings, Themes. It stays out of the random rotation until you tick it. `drg theme remove <name>` takes it out with
+Settings, Appearance. It stays out of the random rotation until you tick it. `drg theme remove <name>` takes it out with
 its wallpapers, except the ones you added or changed.
 
 `drg update` brings them to the last version reviewed. With the address of a git repo instead of a name,
@@ -175,7 +188,7 @@ your folder, so with one of these themes it shows Space. [How to send yours](../
 
 ## Startup picture
 
-Settings, Startup, changes the picture of the boot screen: the dragon, the green dragon, a wallpaper of the
+Settings, Appearance, Startup, changes the picture of the boot screen: the dragon, the green dragon, a wallpaper of the
 theme in use or one of your own. Yours are the pictures in `~/Documents/wallpapers/startup`. One without a
 background, such as a logo, takes the place of the dragon; any other fills the screen.
 
@@ -246,7 +259,7 @@ translate the right-hand side. The tests report anything missing.
 
 ## Applications
 
-`drg install`, or Settings, Applications. It installs what you tick. Unticking something ticked before
+`drg install`, or Settings, Apps and shortcuts. It installs what you tick. Unticking something ticked before
 uninstalls it, after asking; its files and settings stay. Anything installed another way is left alone.
 
 | | |
@@ -296,7 +309,7 @@ Thunderbird reads its look only when it starts. When you change the theme, drg r
 bar; if it is in view or you are writing, it changes the next time you open it. With a theme made from the
 wallpaper it always waits for the next time.
 
-Settings, Themes, "Thunderbird like the theme", or `drg mail-style off`, gives Thunderbird its own look back.
+Settings, Appearance, "Thunderbird like the theme", or `drg mail-style off`, gives Thunderbird its own look back.
 drg writes `userChrome.css` and `userContent.css` in each profile, and leaves alone those you made yourself.
 Mozilla does not promise that these files keep working, so a new version of Thunderbird can leave something out
 of place until drg is updated.
@@ -313,7 +326,7 @@ with a session separate from Firefox. Links open in the browser. Telegram works 
 
 ## Web pages as applications
 
-Settings, Applications: type a name and an address, such as `music.apple.com`, and the page shows up among
+Settings, Apps and shortcuts: type a name and an address, such as `music.apple.com`, and the page shows up among
 the applications. It opens with Firefox in its own window, without tabs, address bar or buttons. From a
 terminal: `drg app add "Apple Music" music.apple.com`; to open it, `drg app open apple-music`.
 
@@ -329,7 +342,7 @@ terminal: `drg app add "Apple Music" music.apple.com`; to open it, `drg app open
 What hides the browser is a style, [`system/web-app.css`](../system/web-app.css). Mozilla does not promise to
 keep supporting those, so a new Firefox may need changes in it.
 
-![Settings, Applications, with two web pages](../art/screenshots/web-apps.jpg)
+![Settings, Apps and shortcuts, with two web pages](../art/screenshots/web-apps.jpg)
 
 ## Claude
 
@@ -340,7 +353,7 @@ signature and repacks it for Arch. The app does not update itself: `drg update` 
 
 ## Printers
 
-Settings, Printers, finds the ones on the network and on USB. "Add" leaves one ready. Click an added one to
+Settings, Devices, Printers, finds the ones on the network and on USB. "Add" leaves one ready. Click an added one to
 print a test page, make it the default, resume it or remove it. It also shows when one is out of paper,
 jammed or not answering. Users with `sudo` can change printers without a password.
 
@@ -359,7 +372,7 @@ too. To start it at boot: `sudo systemctl enable docker.service`. Images and vol
 
 ## Digital certificate
 
-Settings, Certificate, loads a `.p12` or `.pfx` into Firefox. The password is not saved.
+Settings, Privacy and security, Certificate, loads a `.p12` or `.pfx` into Firefox. The password is not saved.
 
 AutoFirma, for signing with the Spanish administration, is in the list of applications, not ticked. It comes
 with the FNMT's program for requesting a certificate. [`system/autofirma.sh`](../system/autofirma.sh) makes
@@ -374,7 +387,7 @@ it. If you open the AppImage from a terminal, set the variable yourself.
 
 ## Updates
 
-`drg update` updates the system, the applications and drg, in that terminal. Settings, Updates, opens it too.
+`drg update` updates the system, the applications and drg, in that terminal. Settings, System, Updates, opens it too.
 
 ![Settings, Updates, with seven waiting](../art/screenshots/updates.jpg)
 
@@ -383,7 +396,7 @@ and the Updates section show how many are waiting, without counting drg itself. 
 critical are installed on their own, unless they need the kernel, the drivers or a package that would break
 another. Arch does not support partial updates, so a full `drg update`
 is still the better choice. Arch's [security tracker](https://security.archlinux.org) is kept by hand and
-misses many recent problems. The automatic fixes and the daily notice can be turned off in Settings, Updates.
+misses many recent problems. The automatic fixes and the daily notice can be turned off in Settings, System, Updates.
 
 **AUR.** Only the packages drg installed are updated. It shows the changes since your version and asks before
 building. sudo is closed during the build and asks for the password again to install. The first installation
@@ -399,7 +412,7 @@ and `system/release.sh` signs and publishes a version. Without the file, `drg up
 ## Going back
 
 On Btrfs with snapper, as CachyOS sets it up, `drg update` takes a snapshot first. `drg undo`, or Settings,
-Updates, goes back to one. If the computer does not start, the snapshots are in the boot menu. Your files
+System, Updates, goes back to one. If the computer does not start, the snapshots are in the boot menu. Your files
 and settings do not change.
 
 ## Backups
@@ -413,11 +426,11 @@ set it up:
    if one fails or the disk is missing.
 3. If you use Steam, exclude `~/.local/share/Steam`. It is large and can be downloaded again.
 
-![Pika Backup and the Updates section of Settings](../art/screenshots/backup.jpg)
+![Settings, Backups](../art/screenshots/backup.jpg)
 
 ## Computer health
 
-Settings, Computer health, shows the disks, the free space and the firmware updates. A notice says when
+Settings, System, Computer health, shows the disks, the free space and the firmware updates. A notice says when
 something changes for the worse; click it to open that section.
 
 **Disks.** [`system/health.sh`](../system/health.sh) asks each internal or USB disk for its SMART data once a
@@ -442,7 +455,7 @@ computer itself need fwupd's EFI program signed with your own key. drg sets `P2p
 `/etc/fwupd/fwupd.conf`, so that fwupd does not share its downloads with the local network; if the option was
 already there, it is left alone.
 
-The notice about firmware follows the switch of the daily notice in Settings, Updates.
+The notice about firmware follows the switch of the daily notice in Settings, System, Updates.
 
 ![Settings, Computer health](../art/screenshots/health.jpg)
 
@@ -455,7 +468,7 @@ ufw, on by default. Incoming connections are blocked and outgoing ones are allow
 - From the local network, the replies of printers and of computers with shared folders.
 - ssh, if its server was already on.
 
-Settings, Firewall, turns it on and off, allows ssh and Steam Remote Play, and opens other ports for the
+Settings, Privacy and security, Firewall, turns it on and off, allows ssh and Steam Remote Play, and opens other ports for the
 local network. `sudo ufw status numbered` shows every rule. Your own rules stay, and if you delete one of
 drg's or turn the firewall off, an update does not undo it.
 
@@ -466,12 +479,12 @@ firewalld, nftables or iptables already runs as a service, drg does not turn ufw
 
 ## Webcam and permissions
 
-The webcam is off at every start. Switch it on in the bar, in Settings, Privacy, or with `drg camera on`.
+The webcam is off at every start. Switch it on in the bar, in Settings, Privacy and security, or with `drg camera on`.
 While it is off, no application can open it, and one that was using a USB camera loses it. While it is in
 use, the bar shows the application in red. If a call says there is no camera, switch it on and choose it
 again.
 
-WhatsApp and Telegram ask before using the camera, the microphone or the screen; Settings, Privacy, revokes
+WhatsApp and Telegram ask before using the camera, the microphone or the screen; the same section of Settings revokes
 what you allowed. Hyprland asks when a program captures the screen on its own, except for the desktop's own
 captures ([`hypr/permissions.lua`](../hypr/permissions.lua)).
 

@@ -72,7 +72,7 @@ use drg_core::{
 
 use gauges::{History, Tab};
 use kept::Quiet;
-use settings::{ScreenChange, Section};
+use settings::{ScreenChange, Section, options::{self, Opt}};
 
 const BAR_HEIGHT: u32 = 42;
 /// Toasts that fit at once, and their size.
@@ -219,6 +219,8 @@ enum Message {
     Set(settings::Event),
     /// Opens the settings there, or closes them if they already were.
     Settings(Section),
+    /// Opens the settings at an option.
+    Option(Opt),
     Weather(Option<Weather>),
     Updates(Updates),
     Health(health::Update),
@@ -516,6 +518,9 @@ fn watch(i: &Shell) -> Subscription<Message> {
             _ => None,
         }));
     }
+    if is_open(i, Panel::Settings) {
+        all.push(settings::watch_typing());
+    }
     match i.open {
         Some((_, Panel::System)) => all.push(Subscription::run(feeds::from_details).map(Message::Details)),
         Some((_, Panel::Battery)) => all.push(Subscription::run(feeds::from_battery).map(Message::Battery)),
@@ -767,14 +772,18 @@ enum Row {
     /// The result of what was typed.
     Sum(String),
     App(App),
+    /// One of the options of the settings.
+    Option(Opt),
     File(Found),
 }
 
 fn rows(i: &Shell) -> Vec<Row> {
     let mut all: Vec<Row> = calc::solve(&i.q, i18n::decimal_comma()).map(Row::Sum).into_iter().collect();
     let apps = found(i);
-    let left = MAX_ROWS - apps.len();
+    let options = options::find_few(i, &i.q);
+    let left = MAX_ROWS.saturating_sub(apps.len() + options.len());
     all.extend(apps.into_iter().cloned().map(Row::App));
+    all.extend(options.into_iter().map(Row::Option));
     all.extend(i.files.1.iter().take(left).cloned().map(Row::File));
     all
 }
@@ -1018,6 +1027,10 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
             if i.open.is_some_and(|(a, p)| a == id && matches!(p, Panel::Launcher | Panel::Apps | Panel::Clipboard | Panel::Power)) {
                 return operation::focus("search");
             }
+            if i.open == Some((id, Panel::Settings)) {
+                let aimed = i.set.aim.map_or_else(Task::none, |(o, _)| settings::aim(i, o));
+                return Task::batch([operation::focus(settings::SEARCH), aimed]);
+            }
         }
         Message::Notice(notices::Update::Ready(tx)) => i.reply_tx = Some(tx),
         Message::Notice(notices::Update::Arrived(a)) => return arrive(i, a),
@@ -1131,6 +1144,13 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
             i.set.section = section;
             return Task::done(Message::Toggle(Panel::Settings));
         }
+        Message::Option(o) => {
+            let closing = close_panel(i);
+            i.set.section = o.section();
+            // Until its page is in view.
+            i.set.aim = Some((o, Instant::now() + Duration::from_secs(5)));
+            return closing.chain(open_panel(i, Panel::Settings));
+        }
         Message::Weather(w) => i.weather = w,
         Message::Updates(u) => return tell_updates(i, u),
         Message::Health(u) => return tell_health(i, u),
@@ -1217,6 +1237,15 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
                 i.osd = None;
             }
         }
+        Message::KeyPress(k) if is_open(i, Panel::Settings) => {
+            return match k {
+                Named::Escape if i.set.is_looking() => settings::update(i, settings::Event::Look(String::new())),
+                Named::Escape => close_panel(i),
+                Named::ArrowDown => settings::update(i, settings::Event::Choose(1)),
+                Named::ArrowUp => settings::update(i, settings::Event::Choose(-1)),
+                _ => Task::none(),
+            };
+        }
         Message::KeyPress(Named::Escape) => return close_panel(i),
         Message::KeyPress(k) if i.open.is_some_and(|(_, p)| matches!(p, Panel::Apps | Panel::Workspaces | Panel::Power)) => return grids::key(i, k),
         // Whoever has a field gets its own Enter.
@@ -1250,6 +1279,7 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
                 return match rows(i).into_iter().nth(i.chosen) {
                     Some(Row::Sum(r)) => Task::batch([clipboard::write(r), close_panel(i)]),
                     Some(Row::App(a)) => Task::done(Message::Launch(a)),
+                    Some(Row::Option(o)) => Task::done(Message::Option(o)),
                     Some(Row::File(f)) => Task::done(Message::OpenFile(f)),
                     None => Task::none(),
                 };

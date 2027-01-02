@@ -16,11 +16,11 @@ use shell::{
     look::color,
 };
 
-use super::{in_terminal, note, send, title, told, when};
+use super::{card, inset, missing, note, options::Opt, send, told, when, whole};
 use crate::{
     Message, Piece, Shell,
     gauges::gb,
-    panels::{gap, rule, small_button},
+    panels::{gap, small_button},
 };
 
 #[derive(Default)]
@@ -132,7 +132,7 @@ fn space<'a>(i: &Shell, s: &Space) -> Piece<'a> {
 
 fn firmware<'a>(i: &Shell, h: &Health) -> Piece<'a> {
     let (e, c) = (&i.e, &i.e.theme.colors);
-    let mut all = column![title(i, t("Firmware"))].spacing(12);
+    let mut all = column![].spacing(12);
     match h.firmware.as_deref() {
         None => all = all.push(note(i, t("It has not looked yet."), false)),
         Some([]) => all = all.push(note(i, t("There is nothing new for this computer or for what is plugged into it."), false)),
@@ -142,7 +142,7 @@ fn firmware<'a>(i: &Shell, h: &Health) -> Piece<'a> {
                 let versions = container(e.label(format!("{} → {}", f.old, f.new), 14.0, c.muted, false)).max_width(300).clip(true);
                 row![container(name).width(Length::Fill).clip(true), versions].spacing(10).align_y(Center).height(30).into()
             })));
-            all = all.push(in_terminal(i, t("Update the firmware"), t("Opens a terminal that asks before each one"), t("Update"), crate::FIRMWARE));
+            all = all.push(missing(i, t("Update the firmware"), t("Opens a terminal that asks before each one"), t("Update"), crate::FIRMWARE));
             all = all.push(note(i, t("Plug in the charger, and do not turn the computer off until it ends."), false));
         }
     }
@@ -165,9 +165,13 @@ pub fn view(i: &Shell) -> Piece<'_> {
         words = words.push(e.label(tf("Checked {}", &[&when(i, h.checked)]), 15.0, c.muted, false));
     }
     let button: Piece<'_> = if s.busy { e.label(t("Looking..."), 16.0, c.muted, false).into() } else { small_button(i, t("Check now"), false, tell(Event::Check)) };
-    let mut all = column![title(i, t("Computer health")), row![words, gap(), button].spacing(8).align_y(Center), s.failed.as_ref().map(|f| note(i, f.clone(), true))].spacing(16);
+    let mut all = column![row![words, gap(), button].spacing(8).align_y(Center), s.failed.as_ref().map(|f| note(i, f.clone(), true))].spacing(16);
     if !h.disks.is_empty() {
-        all = all.push(column(h.disks.iter().map(|d| disk(i, d))).spacing(14)).push(rule(i));
+        all = all.push(whole(i, Opt::Disks, card(i, h.disks.iter().map(|d| inset(disk(i, d))).collect())));
     }
-    all.push(title(i, t("Free space"))).push(column(i.spaces.iter().map(|s| space(i, s))).spacing(14)).push(rule(i)).push(firmware(i, h)).into()
+    all.push(head(i, Opt::Space)).push(whole(i, Opt::Space, card(i, i.spaces.iter().map(|s| inset(space(i, s))).collect()))).push(head(i, Opt::Firmware)).push(whole(i, Opt::Firmware, card(i, vec![inset(firmware(i, h))]))).into()
+}
+
+fn head<'a>(i: &Shell, o: Opt) -> Piece<'a> {
+    i.e.label(o.name(), 16.0, i.e.theme.colors.text, true).into()
 }

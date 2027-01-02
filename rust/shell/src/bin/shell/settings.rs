@@ -2,6 +2,7 @@
 
 mod firewall;
 pub mod health;
+pub mod options;
 mod printers;
 mod shortcuts;
 mod startup;
@@ -23,7 +24,8 @@ use drg_core::{
 use iced::{
     Alignment::Center,
     Color, Length, Padding, Subscription, Task,
-    widget::{Space, column, container, row},
+    advanced::widget::{Id, Operation, operation::Outcome},
+    widget::{Space, column, container, operation::{self, AbsoluteOffset}, row},
 };
 use jiff::{Timestamp, tz::TimeZone};
 use shell::{
@@ -31,6 +33,7 @@ use shell::{
     certificates::{self, Certificates, Problem},
     choices,
     feeds::job,
+    apps::plain_text,
     icons::{self as ico, icon},
     look::{CONTROL, Shape, color},
     screens::{self, Light, Monitor},
@@ -39,85 +42,186 @@ use shell::{
 
 use crate::{
     Message, Piece, Setting, Shell,
-    panels::{entry, gap, list, on_off, rule, small_button},
+    panels::{entry, gap, list_called, on_off, rule, small_button},
 };
 
 /// What a new resolution waits for a yes before going back.
 const TRIAL: Duration = Duration::from_secs(15);
 /// More rows than these are of no use: better to type a little more.
 const MOST: usize = 60;
-const HEIGHT: f32 = 640.0;
+/// Of the time zones, which have something below.
+const ZONES: usize = 12;
+/// The same in all the pages, or the panel would jump.
+const HEIGHT: f32 = 660.0;
+const LIST: &str = "settings";
+pub const SEARCH: &str = "options";
+/// How long the one that was looked for stays marked.
+const MARKED: Duration = Duration::from_millis(2500);
 /// The drawing of the monitors.
 const PLAN: f32 = 250.0;
 
+/// What there is on the left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Group {
+    Look,
+    Apps,
+    Devices,
+    Region,
+    Safety,
+    Screens,
+    System,
+}
+
+impl Group {
+    const ALL: [Self; 7] = [Self::Look, Self::Apps, Self::Devices, Self::Region, Self::Safety, Self::Screens, Self::System];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Look => t("Appearance"),
+            Self::Apps => t("Apps and shortcuts"),
+            Self::Devices => t("Devices"),
+            Self::Region => t("Language and region"),
+            Self::Safety => t("Privacy and security"),
+            Self::Screens => t("Screens"),
+            Self::System => t("System"),
+        }
+    }
+
+    const fn drawing(self) -> &'static [u8] {
+        match self {
+            Self::Look => ico::THEME,
+            Self::Apps => ico::APPS,
+            Self::Devices => ico::MOUSE,
+            Self::Region => ico::GLOBE,
+            Self::Safety => ico::SHIELD,
+            Self::Screens => ico::SCREEN,
+            Self::System => ico::CHIP,
+        }
+    }
+
+    /// The page that it opens with.
+    const fn main(self) -> Section {
+        match self {
+            Self::Look => Section::Themes,
+            Self::Apps => Section::Apps,
+            Self::Devices => Section::Mouse,
+            Self::Region => Section::Region,
+            Self::Safety => Section::Privacy,
+            Self::Screens => Section::Screen,
+            Self::System => Section::Updates,
+        }
+    }
+
+    /// By name, in the language in use.
+    fn all() -> Vec<Self> {
+        let mut all = Self::ALL.to_vec();
+        all.sort_by_cached_key(|g| plain_text(g.name()));
+        all
+    }
+
+    fn pages(self, i: &Shell) -> Vec<Section> {
+        let mut all: Vec<_> = Section::ALL.into_iter().filter(|s| s.group() == self && s.is_here(i)).collect();
+        all.sort_by_cached_key(|s| plain_text(s.name()));
+        all
+    }
+}
+
+/// A page of a group.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Section {
     #[default]
     Themes,
+    Motion,
     Startup,
     Screen,
-    Animations,
+    Night,
+    Saver,
+    Mouse,
     Keyboard,
-    Shortcuts,
     Touchpad,
     Printers,
-    Language,
-    Time,
-    Weather,
+    Apps,
+    Shortcuts,
+    Region,
     Privacy,
     Firewall,
     Certificate,
-    Apps,
-    Health,
     Updates,
+    Health,
+    Backup,
+    Game,
 }
 
 impl Section {
-    const ALL: [Self; 17] = [Self::Themes, Self::Startup, Self::Screen, Self::Animations, Self::Keyboard, Self::Shortcuts, Self::Touchpad, Self::Printers, Self::Language, Self::Time, Self::Weather, Self::Privacy, Self::Firewall, Self::Certificate, Self::Apps, Self::Health, Self::Updates];
+    const ALL: [Self; 20] = [Self::Themes, Self::Motion, Self::Startup, Self::Screen, Self::Night, Self::Saver, Self::Mouse, Self::Keyboard, Self::Touchpad, Self::Printers, Self::Apps, Self::Shortcuts, Self::Region, Self::Privacy, Self::Firewall, Self::Certificate, Self::Updates, Self::Health, Self::Backup, Self::Game];
 
+    /// For `drg panel`.
     pub fn of(name: &str) -> Option<Self> {
         Some(match name {
             "themes" => Self::Themes,
+            "animations" => Self::Motion,
             "startup" => Self::Startup,
-            "screen" => Self::Screen,
-            "animations" => Self::Animations,
+            "screen" | "monitors" => Self::Screen,
+            "night" => Self::Night,
+            "screensaver" => Self::Saver,
+            "mouse" => Self::Mouse,
             "keyboard" => Self::Keyboard,
-            "shortcuts" => Self::Shortcuts,
             "touchpad" => Self::Touchpad,
             "printers" => Self::Printers,
-            "language" => Self::Language,
-            "timezone" => Self::Time,
-            "city" => Self::Weather,
+            "apps" => Self::Apps,
+            "shortcuts" => Self::Shortcuts,
+            "language" | "timezone" | "city" => Self::Region,
             "privacy" => Self::Privacy,
             "firewall" => Self::Firewall,
             "certificate" => Self::Certificate,
-            "apps" => Self::Apps,
-            "health" => Self::Health,
             "updates" => Self::Updates,
+            "health" => Self::Health,
+            "backup" => Self::Backup,
+            "game" => Self::Game,
             _ => return None,
         })
     }
 
-    fn name(self) -> (&'static str, &'static [u8]) {
+    pub fn name(self) -> &'static str {
         match self {
-            Self::Themes => (t("Themes"), ico::THEME),
-            Self::Startup => (t("Startup"), ico::POWER),
-            Self::Screen => (t("Screen"), ico::SCREEN),
-            Self::Animations => (t("Animations"), ico::MOTION),
-            Self::Keyboard => (t("Keys and mouse"), ico::KEYBOARD),
-            Self::Shortcuts => (t("Shortcuts"), ico::SHORTCUT),
-            Self::Touchpad => (t("Touchpad"), ico::TOUCHPAD),
-            Self::Printers => (t("Printers"), ico::PRINTER),
-            Self::Language => (t("Language"), ico::GLOBE),
-            Self::Time => (t("Time zone"), ico::CLOCK),
-            Self::Weather => (t("Weather"), ico::SUN_CLOUD),
-            Self::Privacy => (t("Privacy"), ico::CAMERA),
-            Self::Firewall => (t("Firewall"), ico::SHIELD),
-            Self::Certificate => (t("Certificate"), ico::CERTIFICATE),
-            Self::Apps => (t("Applications"), ico::APPS),
-            Self::Health => (t("Computer health"), ico::HEART),
-            Self::Updates => (t("Updates"), ico::BOX),
+            Self::Themes => t("Theme"),
+            Self::Motion => t("Windows and motion"),
+            Self::Startup => t("Startup"),
+            Self::Screen => t("Monitors"),
+            Self::Night => t("Night light"),
+            Self::Saver => t("Screensaver and lock"),
+            Self::Mouse => t("Mouse"),
+            Self::Keyboard => t("Keyboard"),
+            Self::Touchpad => t("Touchpad"),
+            Self::Printers => t("Printers"),
+            Self::Apps => t("Applications"),
+            Self::Shortcuts => t("Shortcuts"),
+            Self::Region => t("Language and region"),
+            Self::Privacy => t("Privacy"),
+            Self::Firewall => t("Firewall"),
+            Self::Certificate => t("Certificate"),
+            Self::Updates => t("Updates"),
+            Self::Health => t("Computer health"),
+            Self::Backup => t("Backups"),
+            Self::Game => t("Game mode"),
         }
+    }
+
+    pub const fn group(self) -> Group {
+        match self {
+            Self::Themes | Self::Motion | Self::Startup => Group::Look,
+            Self::Screen | Self::Night | Self::Saver => Group::Screens,
+            Self::Mouse | Self::Keyboard | Self::Touchpad | Self::Printers => Group::Devices,
+            Self::Apps | Self::Shortcuts => Group::Apps,
+            Self::Region => Group::Region,
+            Self::Privacy | Self::Firewall | Self::Certificate => Group::Safety,
+            Self::Updates | Self::Health | Self::Backup | Self::Game => Group::System,
+        }
+    }
+
+    /// Without a touchpad there is nothing to choose about it.
+    fn is_here(self, i: &Shell) -> bool {
+        self != Self::Touchpad || i.touchpad
     }
 }
 
@@ -225,6 +329,13 @@ pub struct State {
     chosen: Option<String>,
     trial: Option<Trial>,
     typed: String,
+    /// What is being looked for, and which of the results is chosen.
+    q: String,
+    nth: usize,
+    /// The one that was looked for, marked until then.
+    pub aim: Option<(Opt, Instant)>,
+    /// The time zone or the city, while another is chosen.
+    picking: Option<Opt>,
     cities: Option<Vec<(Place, String)>>,
     /// `None`: still looking.
     certificates: Option<Certificates>,
@@ -250,8 +361,13 @@ impl State {
         self.trial.is_some()
     }
 
+    pub fn is_looking(&self) -> bool {
+        !self.q.is_empty()
+    }
+
     pub fn closed(&mut self) {
         (self.typed, self.cities, self.failed) = (String::new(), None, None);
+        (self.q, self.nth, self.aim, self.picking) = (String::new(), 0, None, None);
         (self.password, self.file, self.done) = (String::new(), None, None);
         self.printers.closed();
         self.keys.closed();
@@ -270,6 +386,17 @@ pub enum Event {
     Monitors(Vec<Monitor>),
     Go(Section),
     Typed(String),
+    /// In the search of all the options.
+    Look(String),
+    /// Something typed anywhere else, which is for the search.
+    Also(String),
+    Choose(i32),
+    /// Goes to the chosen result.
+    Enter,
+    Jump(Opt),
+    /// The mark of the one that was looked for goes away.
+    Unmark,
+    Pick(Opt),
     Light(Light, f32),
     Step(String, Part, i32),
     /// In the drawing of the monitors.
@@ -320,6 +447,7 @@ pub fn watch_printers() -> Subscription<Message> {
 }
 
 pub use shortcuts::listen;
+use options::Opt;
 
 fn send(e: Event) -> Message {
     Message::Set(e)
@@ -439,16 +567,46 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
         Event::Go(section) => {
             s.closed();
             s.section = section;
-            match section {
-                Section::Themes => return crate::thumbnails(i),
+            let top = operation::scroll_to(LIST, AbsoluteOffset { x: 0.0, y: 0.0 });
+            return top.chain(match section {
+                Section::Themes => crate::thumbnails(i),
                 // One may have just been added, as a web page for example.
-                Section::Shortcuts => return crate::look_for_apps(i.app_photos.clone()),
+                Section::Shortcuts => crate::look_for_apps(i.app_photos.clone()),
                 // Its pictures, too.
-                Section::Startup => return Task::batch([crate::thumbnails(i), look_for(i, section)]),
-                _ => return look_for(i, section),
-            }
+                Section::Startup => Task::batch([crate::thumbnails(i), look_for(i, section)]),
+                _ => look_for(i, section),
+            });
         }
         Event::Typed(q) => s.typed = q.chars().take(80).collect(),
+        Event::Look(q) => (s.q, s.nth) = (q.chars().take(80).collect(), 0),
+        // While the keys of a shortcut are awaited, they are for it.
+        Event::Also(_) if s.keys.is_listening() => {}
+        Event::Also(q) => {
+            s.q.push_str(&q);
+            s.nth = 0;
+            return Task::batch([operation::focus(SEARCH), operation::move_cursor_to_end(SEARCH)]);
+        }
+        Event::Choose(by) => i.set.nth = next(Some(i.set.nth), options::find(i, &i.set.q).len().max(1), by),
+        Event::Enter => {
+            if let Some(o) = options::find(i, &i.set.q).get(i.set.nth) {
+                return update(i, Event::Jump(*o));
+            }
+        }
+        Event::Jump(o) => {
+            let there = if s.section == o.section() {
+                (s.q, s.nth) = (String::new(), 0);
+                Task::none()
+            } else {
+                update(i, Event::Go(o.section()))
+            };
+            return there.chain(aim(i, o));
+        }
+        Event::Unmark => s.aim = s.aim.take_if(|(_, until)| *until > Instant::now()),
+        Event::Pick(o) => {
+            (s.typed, s.cities, s.failed) = (String::new(), None, None);
+            s.picking = (s.picking != Some(o)).then_some(o);
+            return if s.picking.is_some() { operation::focus("choice") } else { Task::none() };
+        }
         Event::Light(which, v) => {
             let v = if which == Light::Screen { v.max(0.01) } else { v };
             match which {
@@ -500,7 +658,7 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
             if error.is_none() {
                 // The clock would take minutes to notice by itself.
                 i.zone = TimeZone::get(&name).ok();
-                (s.now.zone, s.typed) = (Some(name), String::new());
+                (s.now.zone, s.typed, s.picking) = (Some(name), String::new(), None);
             }
             s.failed = error;
             i.now = i.time();
@@ -531,7 +689,7 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
             }
         }
         Event::Place(p) => {
-            (s.typed, s.cities) = (String::new(), None);
+            (s.typed, s.cities, s.picking) = (String::new(), None, None);
             i.weather = None;
             return save(Setting::Place(p));
         }
@@ -556,7 +714,7 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
             let same = s.file.as_ref() == Some(&file);
             (s.password, s.failed, s.done) = (String::new(), None, None);
             s.file = (!same).then_some(file);
-            return iced::widget::operation::focus("password");
+            return operation::focus("password");
         }
         Event::Shortcuts(e) => return shortcuts::update(i, e),
         Event::Printers(e) => return printers::update(&mut s.printers, e),
@@ -582,7 +740,7 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
                 if error.is_some() {
                     s.failed = error;
                     // To type it again.
-                    return iced::widget::operation::focus("password");
+                    return operation::focus("password");
                 }
                 (s.file, s.done) = (None, Some(file));
             }
@@ -619,54 +777,176 @@ fn why(p: Problem) -> String {
     .to_owned()
 }
 
+/// Marks an option, and brings it into view once its page is there.
+pub fn aim(i: &mut Shell, o: Opt) -> Task<Message> {
+    i.set.aim = Some((o, Instant::now() + MARKED));
+    let later = Task::perform(job(|| thread::sleep(MARKED + Duration::from_millis(50))), |_| send(Event::Unmark));
+    Task::batch([iced::advanced::widget::operate(Find { id: o.id().into(), list: None, at: None }).discard(), later])
+}
+
+/// Looks where a thing is and scrolls the list until it is in the middle.
+struct Find {
+    id: Id,
+    /// What is seen of the list, and all of it.
+    list: Option<(iced::Rectangle, iced::Rectangle)>,
+    at: Option<iced::Rectangle>,
+}
+
+impl Operation<()> for Find {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+        operate(self);
+    }
+
+    fn container(&mut self, id: Option<&Id>, bounds: iced::Rectangle) {
+        if id == Some(&self.id) {
+            self.at = Some(bounds);
+        }
+    }
+
+    fn scrollable(&mut self, id: Option<&Id>, bounds: iced::Rectangle, content: iced::Rectangle, _: iced::Vector, _: &mut dyn iced::advanced::widget::operation::Scrollable) {
+        if id == Some(&Id::new(LIST)) {
+            self.list = Some((bounds, content));
+        }
+    }
+
+    fn finish(&self) -> Outcome<()> {
+        let (Some((seen, all)), Some(at)) = (self.list, self.at) else { return Outcome::None };
+        let y = (at.y - all.y - ((seen.height - at.height) / 2.0).max(0.0)).clamp(0.0, (all.height - seen.height).max(0.0));
+        Outcome::Chain(Box::new(iced::advanced::widget::operation::scrollable::scroll_to(Id::new(LIST), AbsoluteOffset { x: None, y: Some(y) })))
+    }
+}
+
+/// Whatever is typed that no field has taken: it goes to the search.
+pub fn watch_typing() -> Subscription<Message> {
+    iced::event::listen_with(|e, status, _| match e {
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { text: Some(text), modifiers, .. }) if status == iced::event::Status::Ignored && !modifiers.control() && !modifiers.alt() && !modifiers.logo() && text.chars().all(char::is_alphanumeric) => Some(send(Event::Also(text.to_string()))),
+        _ => None,
+    })
+}
+
 pub fn view(i: &Shell) -> Piece<'_> {
     let (e, c) = (&i.e, &i.e.theme.colors);
-    let mut sections = column![container(column![e.sign(t("Settings"), 21.0, c.text, true), e.label(drg_core::NAME, 14.0, c.muted, false)].spacing(2)).padding(Padding { bottom: 10.0, left: 4.0, ..Padding::ZERO })].spacing(2).width(200);
-    // Without a touchpad there is nothing to choose about it.
-    for s in Section::ALL.into_iter().filter(|s| *s != Section::Touchpad || i.touchpad) {
-        let (name, drawing) = s.name();
-        let col = if s == i.set.section { c.accent } else { c.text };
-        let waiting = Some(i.updates.pending.len()).filter(|n| s == Section::Updates && *n > 0);
-        let cells = row![icon(drawing, 19.0, color(col)), e.label(name, 16.0, col, true)].push(waiting.map(|_| gap())).push(waiting.map(|n| e.badge(n))).spacing(14).align_y(Center).padding([0, 14]).height(34).width(Length::Fill);
-        sections = sections.push(e.piece(CONTROL).fill(if s == i.set.section { color(c.raised) } else { Color::TRANSPARENT }).hover(color(c.raised)).on_press(send(Event::Go(s))).around(cells));
+    let waiting = |here: bool| Some(i.updates.pending.len()).filter(|n| here && *n > 0);
+    let looking = !i.set.q.trim().is_empty();
+    let hint = icon(ico::MAGNIFIER, 17.0, color(c.muted));
+    let look = entry(i, SEARCH, t("Search"), &i.set.q, false, |q| send(Event::Look(q)), send(Event::Enter));
+    let look = iced::widget::stack![look, container(hint).align_right(Length::Fill).center_y(42).padding([0, 12])];
+    let mut groups = column![container(column![e.sign(t("Settings"), 21.0, c.text, true), e.label(drg_core::NAME, 14.0, c.muted, false)].spacing(2)).padding(Padding { left: 4.0, ..Padding::ZERO }), look, Space::new().height(4)].spacing(4).width(224);
+    let group = i.set.section.group();
+    for g in Group::all() {
+        let on = g == group && !looking;
+        let col = if on { c.accent } else { c.text };
+        let n = waiting(g == Group::System);
+        let cells = row![icon(g.drawing(), 19.0, color(col)), e.label(g.name(), 16.0, col, true)].push(n.map(|_| gap())).push(n.map(|n| e.badge(n))).spacing(12).align_y(Center).padding([0, 12]).height(42).width(Length::Fill);
+        groups = groups.push(e.piece(CONTROL).fill(if on { color(c.raised) } else { Color::TRANSPARENT }).hover(color(c.raised)).on_press(send(Event::Go(g.main()))).around(cells));
     }
+    let head: Piece<'_> = if looking {
+        title(i, t("Results"))
+    } else {
+        let pages = group.pages(i);
+        let tabs = (pages.len() > 1).then(|| {
+            row(pages.into_iter().map(|s| {
+                let on = s == i.set.section;
+                let cells = row![e.label(s.name(), 16.0, if on { c.accent } else { c.muted }, true)].push(waiting(s == Section::Updates).map(|n| e.badge(n))).spacing(8).align_y(Center).padding([0, 12]).height(36);
+                e.piece(CONTROL).fill(if on { color(c.raised) } else { Color::TRANSPARENT }).hover(color(c.raised)).on_press(send(Event::Go(s))).around(cells)
+            }))
+            .spacing(4)
+            .wrap()
+        });
+        column![title(i, group.name()), tabs].spacing(12).into()
+    };
     let mut inner = column![].spacing(18);
-    inner = inner.push(match i.set.section {
-        Section::Themes => themes(i),
-        Section::Startup => startup::view(i),
-        Section::Screen => screen(i),
-        Section::Animations => animations(i),
-        Section::Keyboard => keyboard(i),
-        Section::Shortcuts => shortcuts::view(i),
-        Section::Touchpad => touchpad(i),
-        Section::Printers => printers::view(i),
-        Section::Language => language(i),
-        Section::Time => time_zone(i),
-        Section::Weather => city(i),
-        Section::Privacy => privacy(i),
-        Section::Firewall => firewall::view(i),
-        Section::Certificate => certificate(i),
-        Section::Apps => column![
-            title(i, t("Applications")),
-            in_terminal(i, t("Install new applications"), t("Opens a terminal to choose which ones to install"), t("Choose"), crate::APPS),
-            rule(i),
-            webapps::view(i),
-        ]
-        .spacing(16)
-        .into(),
-        Section::Health => health::view(i),
-        Section::Updates => pending(i),
-    });
+    inner = inner.push(if looking { results(i) } else { page(i) });
     // That of a certificate goes beside its file.
-    inner = inner.push(i.set.failed.as_ref().filter(|_| i.set.section != Section::Certificate).map(|f| note(i, f.clone(), true)));
+    inner = inner.push(i.set.failed.as_ref().filter(|_| !looking && i.set.section != Section::Certificate).map(|f| note(i, f.clone(), true)));
     let inner = inner.padding(Padding { right: 14.0, ..Padding::ZERO });
     // Wherever one goes meanwhile, the question stays in view. Something is always there, or
     // the list would forget how far down it was.
-    let (question, room) = match &i.set.trial {
-        Some(t) => (container(trial(i, t)).padding(Padding { bottom: 14.0, ..Padding::ZERO }), HEIGHT - 96.0),
-        None => (container(Space::new()), HEIGHT),
+    let question = match &i.set.trial {
+        Some(t) => container(trial(i, t)).padding(Padding { bottom: 14.0, ..Padding::ZERO }),
+        None => container(Space::new()),
     };
-    row![sections, column![question, list(i, inner, room)].width(Length::Fill)].spacing(26).padding(24).into()
+    row![groups, column![question, container(head).padding(Padding { bottom: 14.0, ..Padding::ZERO }), list_called(i, LIST, inner, HEIGHT)].width(Length::Fill).height(HEIGHT)].spacing(26).padding(24).into()
+}
+
+fn page(i: &Shell) -> Piece<'_> {
+    match i.set.section {
+        Section::Themes => themes(i),
+        Section::Motion => motion(i),
+        Section::Startup => startup::view(i),
+        Section::Screen => screen(i),
+        Section::Night => night_light(i),
+        Section::Saver => saver(i),
+        Section::Mouse => mouse(i),
+        Section::Keyboard => keyboard(i),
+        Section::Touchpad => touchpad(i),
+        Section::Printers => whole(i, Opt::Printers, printers::view(i)),
+        Section::Apps => column![
+            card(i, vec![in_terminal(i, Opt::Install, t("Opens a terminal to choose which ones to install"), t("Choose"), crate::APPS)]),
+            card(i, vec![at(i, Opt::WebApps, webapps::view(i))]),
+        ]
+        .spacing(16)
+        .into(),
+        Section::Shortcuts => whole(i, Opt::Shortcuts, shortcuts::view(i)),
+        Section::Region => region(i),
+        Section::Privacy => privacy(i),
+        Section::Firewall => firewall::view(i),
+        Section::Certificate => whole(i, Opt::Certificate, certificate(i)),
+        Section::Updates => pending(i),
+        Section::Health => health::view(i),
+        Section::Backup => backup(i),
+        Section::Game => column![card(i, vec![switch(i, Opt::Game)]), note(i, t("Without animations, blur or notices, so that everything is for the game. From Steam, it turns on by itself with drg play %command% in the launch options."), false)].spacing(12).into(),
+    }
+}
+
+fn results(i: &Shell) -> Piece<'_> {
+    let (e, c) = (&i.e, &i.e.theme.colors);
+    let hits = options::find(i, &i.set.q);
+    if hits.is_empty() {
+        return note(i, t("Nothing by that name. Try another word, in English or in your language."), false);
+    }
+    let rows = hits.into_iter().enumerate().map(|(n, o)| {
+        let (page, group) = (o.section().name(), o.section().group());
+        let place = if page == group.name() { page.to_owned() } else { format!("{} › {page}", group.name()) };
+        let words = column![e.label(o.name(), 16.0, c.text, true), e.label(place, 14.0, c.muted, false)].spacing(1);
+        let now: Option<Piece<'_>> = match o.switch(i) {
+            Some((on, m)) => Some(on_off(i, on, m)),
+            None => o.now(i).map(|v| container(e.label(v, 15.0, c.accent, true)).max_width(190).clip(true).into()),
+        };
+        let cells = row![icon(group.drawing(), 20.0, color(c.accent)), container(words).width(Length::Fill).clip(true)].push(now).spacing(14).align_y(Center).padding([0, 14]).height(56);
+        e.piece(CONTROL).fill(if n == i.set.nth { color(c.raised) } else { Color::TRANSPARENT }).hover(color(c.raised)).on_press(options::jump(o)).around(cells)
+    });
+    column(rows).spacing(2).into()
+}
+
+/// An option in its page: where the search takes to, and marked if it did.
+fn at<'a>(i: &Shell, o: Opt, what: impl Into<Piece<'a>>) -> Piece<'a> {
+    marked(i, o, inset(what))
+}
+
+/// The same, for one that fills its page or has a card for itself.
+fn whole<'a>(i: &Shell, o: Opt, what: impl Into<Piece<'a>>) -> Piece<'a> {
+    marked(i, o, what.into())
+}
+
+fn marked<'a>(i: &Shell, o: Opt, what: Piece<'a>) -> Piece<'a> {
+    let piece = i.e.piece(CONTROL);
+    let is_it = i.set.aim.is_some_and(|(x, _)| x == o);
+    container(if is_it { piece.border(vec![color(i.e.theme.colors.accent)], 2.0) } else { piece }.around(what)).id(o.id()).into()
+}
+
+/// With the room that its mark needs.
+fn inset<'a>(what: impl Into<Piece<'a>>) -> Piece<'a> {
+    container(what).padding([7, 10]).width(Length::Fill).into()
+}
+
+/// Options that go together, one under the other.
+fn card<'a>(i: &Shell, rows: Vec<Piece<'a>>) -> Piece<'a> {
+    let mut all = column![].spacing(6);
+    for (n, r) in rows.into_iter().enumerate() {
+        all = all.push((n > 0).then(|| container(rule(i)).padding([0, 10]))).push(r);
+    }
+    i.e.piece(CONTROL).fill(color(i.e.theme.colors.raised).scale_alpha(0.4)).around(container(all).padding(8).width(Length::Fill))
 }
 
 fn note<'a>(i: &Shell, text: impl Into<String>, alert: bool) -> Piece<'a> {
@@ -683,20 +963,36 @@ fn line<'a>(i: &Shell, name: &'static str, what: impl Into<Piece<'a>>) -> Piece<
     row![i.e.label(name, 16.0, i.e.theme.colors.text, false), gap(), what.into()].align_y(Center).into()
 }
 
-fn switch<'a>(i: &Shell, name: &'static str, on: bool, m: Message) -> Piece<'a> {
-    line(i, name, on_off(i, on, m))
+/// One of those that `Opt::switch` knows.
+fn switch<'a>(i: &Shell, o: Opt) -> Piece<'a> {
+    let (on, m) = o.switch(i).unwrap_or((false, Message::Nothing));
+    at(i, o, line(i, o.name(), on_off(i, on, m)))
+}
+
+/// The same, with what it does under its name.
+fn told_switch<'a>(i: &Shell, o: Opt, about: &'static str) -> Piece<'a> {
+    let (on, m) = o.switch(i).unwrap_or((false, Message::Nothing));
+    at(i, o, row![words(i, o.name(), about), on_off(i, on, m)].spacing(12).align_y(Center))
+}
+
+fn words<'a>(i: &Shell, name: &'static str, about: impl Into<String>) -> Piece<'a> {
+    column![i.e.label(name, 16.0, i.e.theme.colors.text, false), note(i, about, false)].spacing(2).width(Length::Fill).into()
 }
 
 /// The name above and the options below, in as many rows as they need.
-fn options<'a>(i: &Shell, name: &'static str, all: Vec<(String, bool, Message)>) -> Piece<'a> {
+fn choices<'a>(i: &Shell, o: Opt, all: Vec<(String, bool, Message)>) -> Piece<'a> {
+    at(i, o, buttons(i, o.name(), all))
+}
+
+fn buttons<'a>(i: &Shell, name: &'static str, all: Vec<(String, bool, Message)>) -> Piece<'a> {
     let (e, c) = (&i.e, &i.e.theme.colors);
     let buttons = all.into_iter().map(|(name, on, m)| e.button(container(e.label(name, 16.0, if on { c.ink } else { c.text }, true)).padding([0, 15]).center_y(42), on, m));
     column![e.label(name, 16.0, c.text, false), row(buttons).spacing(8).wrap()].spacing(8).into()
 }
 
-fn slider<'a>(i: &Shell, name: &'static str, text: String, fraction: f32, on_move: impl Fn(f32) -> Message + 'a) -> Piece<'a> {
+fn slider<'a>(i: &Shell, o: Opt, text: String, fraction: f32, on_move: impl Fn(f32) -> Message + 'a) -> Piece<'a> {
     let (e, c) = (&i.e, &i.e.theme.colors);
-    column![row![e.label(name, 16.0, c.text, false), gap(), e.label(text, 16.0, c.text, false)], e.slider(fraction, on_move)].spacing(4).into()
+    at(i, o, column![row![e.label(o.name(), 16.0, c.text, false), gap(), e.label(text, 16.0, c.text, false)], e.slider(fraction, on_move)].spacing(4))
 }
 
 /// A row that can be chosen from a list.
@@ -758,17 +1054,14 @@ fn themes(i: &Shell) -> Piece<'_> {
         row![button(t("Fixed"), now == OnBoot::Fixed, "fixed"), button(t("Random"), now == OnBoot::Random, "random")].spacing(8)
     };
     column![
-        title(i, t("Themes")),
-        all,
-        title(i, t("Wallpapers")),
-        rows,
+        whole(i, Opt::Theme, all),
+        whole(i, Opt::Wallpaper, column![e.label(Opt::Wallpaper.name(), 16.0, c.text, true), rows].spacing(10)),
         e.theme.from_wallpaper.then(|| note(i, t("This theme takes its colors from the picture you choose."), false)),
         note(i, tf("They are the pictures in ~/Documents/wallpapers/{}. The ones you put there show up here.", &[&e.theme.id]), false),
-        options(i, t("Automatic change"), WALLPAPER_EVERY.map(|m| (if m == 0 { t("Off").to_owned() } else { format!("{m} min") }, a.wallpaper_every == m, Message::Save(Setting::Number("wallpaper_every", m.into())))).into()),
-        line(i, t("Theme on boot"), on_boot(a.boot_theme, "boot_theme")),
-        (a.boot_theme == OnBoot::Random).then(|| options(i, t("Themes that take turns"), i.themes.iter().map(|t| (tr(&t.title).to_owned(), a.rotates(t), Message::Save(Setting::Rotation(t.id.clone(), !a.rotates(t))))).collect())),
-        line(i, t("Wallpaper on boot"), on_boot(a.boot_wallpaper, "boot_wallpaper")),
-        switch(i, t("Thunderbird like the theme"), a.mail_style, Message::Save(Setting::Flag("mail_style", !a.mail_style))),
+        card(i, vec![choices(i, Opt::WallpaperEvery, WALLPAPER_EVERY.map(|m| (if m == 0 { t("Off").to_owned() } else { format!("{m} min") }, a.wallpaper_every == m, Message::Save(Setting::Number("wallpaper_every", m.into())))).into()),
+            at(i, Opt::BootWallpaper, line(i, Opt::BootWallpaper.name(), on_boot(a.boot_wallpaper, "boot_wallpaper")))]),
+        card(i, std::iter::once(at(i, Opt::BootTheme, line(i, Opt::BootTheme.name(), on_boot(a.boot_theme, "boot_theme")))).chain((a.boot_theme == OnBoot::Random).then(|| choices(i, Opt::Rotation, i.themes.iter().map(|t| (tr(&t.title).to_owned(), a.rotates(t), Message::Save(Setting::Rotation(t.id.clone(), !a.rotates(t))))).collect()))).collect()),
+        card(i, vec![told_switch(i, Opt::MailStyle, t("It changes when Thunderbird opens again"))]),
     ]
     .spacing(14)
     .into()
@@ -806,20 +1099,20 @@ fn plan<'a>(i: &Shell, chosen: &str) -> Piece<'a> {
         .collect();
     let about = if items.len() > 1 { t("Drag them to where they are on your desk. The arrow turns them.") } else { t("The arrow turns it.") };
     let copies = items.len() < all.len();
-    let mut rows = column![e.label(t("Your monitors"), 17.0, c.text, true), arrange::drawing(e, items, PLAN, |a| send(Event::Plan(a)))].spacing(10);
+    let mut rows = column![e.label(Opt::Monitors.name(), 17.0, c.text, true), arrange::drawing(e, items, PLAN, |a| send(Event::Plan(a)))].spacing(10);
     // The buttons come and go beside the hint, so that nothing below jumps.
-    let mut buttons = row![container(note(i, about, false)).width(Length::Fill)].spacing(8).height(42).align_y(Center);
+    let mut answers = row![container(note(i, about, false)).width(Length::Fill)].spacing(8).height(42).align_y(Center);
     let (is_saved, changed) = (all.iter().any(|m| saved(i, m).is_some()), is_changed(i));
     if is_saved {
-        buttons = buttons.push(small_button(i, t("Automatic"), false, send(Event::Automatic)));
+        answers = answers.push(small_button(i, t("Automatic"), false, send(Event::Automatic)));
     }
     if changed {
-        buttons = buttons.push(small_button(i, t("Apply"), true, send(Event::Try)));
+        answers = answers.push(small_button(i, t("Apply"), true, send(Event::Try)));
     }
-    rows = rows.push(buttons);
+    rows = rows.push(answers);
     if copies {
         // Those that copy another have no place in the drawing.
-        rows = rows.push(options(i, t("Which one to change"), all.iter().map(|m| (label(m), m.name == chosen, send(Event::Plan(Act::Choose(m.name.clone()))))).collect()));
+        rows = rows.push(buttons(i, t("Which one to change"), all.iter().map(|m| (label(m), m.name == chosen, send(Event::Plan(Act::Choose(m.name.clone()))))).collect()));
     }
     rows.into()
 }
@@ -827,29 +1120,28 @@ fn plan<'a>(i: &Shell, chosen: &str) -> Piece<'a> {
 fn monitor<'a>(i: &Shell, m: &Monitor) -> Piece<'a> {
     let (e, c) = (&i.e, &i.e.theme.colors);
     let d = draft(i, m);
-    let step = |name: &'static str, value: String, part: Part, many: bool| -> Piece<'a> {
+    let step = |o: Opt, value: String, part: Part, many: bool| -> Piece<'a> {
         let value = container(e.label(value, 16.0, c.text, true)).center_x(150);
         if !many {
-            return line(i, name, container(value).center_y(40));
+            return at(i, o, line(i, o.name(), container(value).center_y(40)));
         }
         let button = |t: &'static str, by: i32| e.button(container(e.label(t, 20.0, c.text, true)).center_x(40).center_y(40), false, send(Event::Step(m.name.clone(), part, by)));
-        line(i, name, row![button("‹", -1), value, button("›", 1)].align_y(Center))
+        at(i, o, line(i, o.name(), row![button("‹", -1), value, button("›", 1)].align_y(Center)))
     };
     let mut all = column![
-        row![e.label(format!("{} {}", m.make, m.model).trim().to_owned(), 17.0, c.text, true), gap(), e.label(m.name.clone(), 15.0, c.muted, false)].align_y(Center),
-        step(t("Resolution"), format!("{} × {}", d.size.0, d.size.1), Part::Size, m.sizes().len() > 1),
-        step(t("Refresh rate"), format!("{} Hz", short(f64::from(d.rate))), Part::Rate, m.rates(d.size).len() > 1),
-        step(t("Size of everything"), format!("{} ×", short(d.scale)), Part::Scale, true),
-    ]
-    .spacing(8);
+        inset(row![e.label(format!("{} {}", m.make, m.model).trim().to_owned(), 17.0, c.text, true), gap(), e.label(m.name.clone(), 15.0, c.muted, false)].align_y(Center)),
+        step(Opt::Resolution, format!("{} × {}", d.size.0, d.size.1), Part::Size, m.sizes().len() > 1),
+        step(Opt::Rate, format!("{} Hz", short(f64::from(d.rate))), Part::Rate, m.rates(d.size).len() > 1),
+        step(Opt::Scale, format!("{} ×", short(d.scale)), Part::Scale, true),
+    ];
     if let [first, _, ..] = &i.set.now.monitors[..] && first.name != m.name {
-        all = all.push(switch(i, t("Same picture as the first one"), d.copies, send(Event::Copy(m.name.clone(), !d.copies))));
+        all = all.push(at(i, Opt::Mirror, line(i, Opt::Mirror.name(), on_off(i, d.copies, send(Event::Copy(m.name.clone(), !d.copies))))));
     }
     // With one alone, or a copy of another, there is nothing to keep still.
     if !m.is_mirror() && i.set.now.monitors.iter().filter(|m| !m.is_mirror()).count() > 1 {
         let on = is_fixed(i, m);
-        all = all.push(switch(i, t("Fixed: changing workspace leaves it as it is"), on, send(Event::Fix(m.name.clone(), !on))));
-        all = all.push(on.then(|| note(i, t("Workspaces 1 to 10 change the other one. To bring a window here, drag it or press Super + Ctrl + arrows."), false)));
+        all = all.push(at(i, Opt::Fixed, line(i, Opt::Fixed.name(), on_off(i, on, send(Event::Fix(m.name.clone(), !on))))));
+        all = all.push(on.then(|| inset(note(i, t("Workspaces 1 to 10 change the other one. To bring a window here, drag it or press Super + Ctrl + arrows."), false))));
     }
     all.into()
 }
@@ -860,39 +1152,33 @@ fn night_light(i: &Shell) -> Piece<'_> {
     let to = |name: &str, on: bool, m: Message| (name.to_owned(), on, m);
     let set = |light: bool, sun: bool| Message::Night(light, sun);
     let (fixed, sun) = (a.night_light && !a.night_by_sun, a.night_by_sun);
-    let mut all = column![options(i, t("Night light"), vec![to(t("Off"), !fixed && !sun, set(false, false)), to(t("Always on"), fixed, set(true, false)), to(t("From dusk to dawn"), sun, set(false, true))])].spacing(12);
+    let mut all = vec![choices(i, Opt::Night, vec![to(t("Off"), !fixed && !sun, set(false, false)), to(t("Always on"), fixed, set(true, false)), to(t("From dusk to dawn"), sun, set(false, true))])];
     if fixed || sun {
-        all = all.push(slider(i, t("How warm"), format!("{} K", a.night_warmth), f32::from(6000 - a.night_warmth) / 3500.0, Message::NightWarmth));
+        all.push(slider(i, Opt::Warmth, format!("{} K", a.night_warmth), f32::from(6000 - a.night_warmth) / 3500.0, Message::NightWarmth));
     }
     if sun {
         let about = match &a.place {
             Some(p) => tf("It warms up little by little with the sun of {}.", &[&p.name]),
-            None => t("From 20:00 to 7:00. With a city in Weather, it follows its sun.").to_owned(),
+            None => t("From 20:00 to 7:00. With a city in Language and region, it follows its sun.").to_owned(),
         };
-        all = all.push(note(i, about, false));
+        all.push(inset(note(i, about, false)));
     }
-    all.into()
+    card(i, all)
 }
 
 fn screen(i: &Shell) -> Piece<'_> {
     let (a, now) = (&i.e.settings, &i.set.now);
-    let opacity = 100 - a.transparency;
-    let mut all = column![title(i, t("Screen"))].spacing(16);
-    all = all.push(match now.light {
-        Some(v) => slider(i, t("Brightness"), format!("{:.0}%", v * 100.0), v, |v| send(Event::Light(Light::Screen, v))),
-        None => note(i, t("The brightness of this screen is changed with its own buttons."), false),
-    });
+    let mut all = column![].spacing(16);
+    let light = match now.light {
+        Some(v) => slider(i, Opt::Brightness, format!("{:.0}%", v * 100.0), v, |v| send(Event::Light(Light::Screen, v))),
+        None => inset(note(i, t("The brightness of this screen is changed with its own buttons."), false)),
+    };
     // One that has been unplugged is no longer the one chosen.
     let chosen = now.monitors.iter().find(|m| Some(&m.name) == i.set.chosen.as_ref()).or(now.monitors.first());
     if let Some(m) = chosen {
-        all = all.push(rule(i)).push(plan(i, &m.name)).push(monitor(i, m)).push(rule(i));
+        all = all.push(whole(i, Opt::Monitors, plan(i, &m.name))).push(card(i, vec![monitor(i, m)]));
     }
-    all = all
-        .push(slider(i, t("Opacity of the bar, the panels and the terminal"), format!("{opacity}%"), f32::from(opacity - 60) / 40.0, Message::Opacity))
-        .push(switch(i, t("Blur what is behind"), a.blur, Message::Save(Setting::Flag("blur", !a.blur))))
-        .push(rule(i))
-        .push(night_light(i))
-        .push(rule(i));
+    all = all.push(card(i, vec![light]));
     let known: BTreeSet<&String> = a.screens.keys().chain(&a.fixed_screens).collect();
     let away: Vec<_> = known.into_iter().filter(|k| !now.monitors.iter().any(|m| m.name == ***k || m.key(&now.monitors) == ***k)).collect();
     if !away.is_empty() && !now.monitors.is_empty() {
@@ -901,38 +1187,44 @@ fn screen(i: &Shell) -> Piece<'_> {
             let name = container(i.e.label(k.trim_start_matches("desc:").to_owned(), 16.0, i.e.theme.colors.muted, false)).width(Length::Fill).clip(true);
             all = all.push(row![name, small_button(i, t("Forget"), false, send(Event::Forget(k.clone())))].spacing(12).align_y(Center));
         }
-        all = all.push(rule(i));
     }
-    let lock = |m: u16| if m == 0 { t("With it").to_owned() } else { tf("+{} min", &[&m]) };
-    all.push(options(i, t("Screensaver"), SCREENSAVER.map(|m| (format!("{m} min"), a.screensaver == m, Message::Save(Setting::Number("screensaver", m.into())))).into()))
-        .push(options(i, t("Lock, after the screensaver"), LOCK_AFTER.map(|m| (lock(m), a.lock_after == m, Message::Save(Setting::Number("lock_after", m.into())))).into()))
-        .push(switch(i, t("Game mode"), i.game, Message::Game))
-        .into()
+    all.into()
 }
 
-fn animations(i: &Shell) -> Piece<'_> {
+fn saver(i: &Shell) -> Piece<'_> {
+    let a = &i.e.settings;
+    let lock = |m: u16| if m == 0 { t("With it").to_owned() } else { tf("+{} min", &[&m]) };
+    card(i, vec![
+        choices(i, Opt::Screensaver, SCREENSAVER.map(|m| (format!("{m} min"), a.screensaver == m, Message::Save(Setting::Number("screensaver", m.into())))).into()),
+        choices(i, Opt::LockAfter, LOCK_AFTER.map(|m| (lock(m), a.lock_after == m, Message::Save(Setting::Number("lock_after", m.into())))).into()),
+    ])
+}
+
+fn motion(i: &Shell) -> Piece<'_> {
     let a = &i.e.settings;
     let word = |key: &'static str, name: &str, on: bool, value: &str| (name.to_owned(), on, Message::Save(Setting::Word(key, value.into())));
     let theme = t("As the theme does");
     let style = |v: Animations, name: &str, value: &str| word("animations", name, a.animations == v, value);
-    let mut all = column![
-        title(i, t("Animations")),
-        options(i, t("Style"), vec![style(Animations::Theme, theme, "theme"), style(Animations::Smooth, t("Smooth"), "smooth"), style(Animations::Fast, t("Fast"), "fast"), style(Animations::Sharp, t("Sharp"), "sharp"), style(Animations::Off, t("None"), "off")]),
-    ]
-    .spacing(18);
+    let opacity = 100 - a.transparency;
+    let look = card(i, vec![slider(i, Opt::Opacity, format!("{opacity}%"), f32::from(opacity - 60) / 40.0, Message::Opacity), switch(i, Opt::Blur)]);
+    let mut all = vec![
+        choices(i, Opt::Animations, vec![style(Animations::Theme, theme, "theme"), style(Animations::Smooth, t("Smooth"), "smooth"), style(Animations::Fast, t("Fast"), "fast"), style(Animations::Sharp, t("Sharp"), "sharp"), style(Animations::Off, t("None"), "off")]),
+    ];
     if i.game {
-        all = all.push(note(i, t("Game mode is on: there are none until it is turned off."), false));
+        all.push(inset(note(i, t("Game mode is on: there are none until it is turned off."), false)));
     }
     if a.animations == Animations::Off {
-        return all.into();
+        return column![look, card(i, all)].spacing(16).into();
     }
     let speed = a.animation_speed;
     let window = |v: Entrance, name: &str, value: &str| word("window_entrance", name, a.window_entrance == v, value);
     let travel = |v: Travel, name: &str, value: &str| word("workspace_travel", name, a.workspace_travel == v, value);
-    all.push(slider(i, t("Speed"), format!("{speed}%"), f32::from(speed - 50) / 150.0, Message::Speed))
-        .push(options(i, t("Windows appear"), vec![window(Entrance::Theme, theme, "theme"), window(Entrance::Pop, t("Growing"), "pop"), window(Entrance::Slide, t("Sliding"), "slide"), window(Entrance::Fade, t("Fading in"), "fade")]))
-        .push(options(i, t("Workspaces change"), vec![travel(Travel::Theme, theme, "theme"), travel(Travel::Slide, t("Sideways"), "slide"), travel(Travel::Vertical, t("Up and down"), "vertical"), travel(Travel::Fade, t("Fading in"), "fade")]))
-        .into()
+    all.extend([
+        slider(i, Opt::Speed, format!("{speed}%"), f32::from(speed - 50) / 150.0, Message::Speed),
+        choices(i, Opt::Entrance, vec![window(Entrance::Theme, theme, "theme"), window(Entrance::Pop, t("Growing"), "pop"), window(Entrance::Slide, t("Sliding"), "slide"), window(Entrance::Fade, t("Fading in"), "fade")]),
+        choices(i, Opt::Travel, vec![travel(Travel::Theme, theme, "theme"), travel(Travel::Slide, t("Sideways"), "slide"), travel(Travel::Vertical, t("Up and down"), "vertical"), travel(Travel::Fade, t("Fading in"), "fade")]),
+    ]);
+    column![look, card(i, all)].spacing(16).into()
 }
 
 /// The chosen one first and, below, those that match what was typed.
@@ -943,22 +1235,24 @@ fn chosen_first<'a, T>(all: &'a [T], is_chosen: impl Fn(&T) -> bool, text: impl 
     r
 }
 
+fn mouse(i: &Shell) -> Piece<'_> {
+    card(i, vec![told_switch(i, Opt::Scroll, t("The page follows your finger on the wheel, as on a phone. The touchpad stays as it is."))])
+}
+
 fn keyboard(i: &Shell) -> Piece<'_> {
     let (a, now) = (&i.e.settings, &i.set.now);
-    let mut all = column![title(i, t("Keys and mouse"))].spacing(16);
+    let mut all = Vec::new();
     if let Some(v) = now.keys_light {
-        all = all.push(slider(i, t("Light of the keys"), format!("{:.0}%", v * 100.0), v, |v| send(Event::Light(Light::Keyboard, v))));
+        all.push(slider(i, Opt::KeysLight, format!("{:.0}%", v * 100.0), v, |v| send(Event::Light(Light::Keyboard, v))));
     }
     if now.mac || a.swap_mac_keys {
-        all = all.push(switch(i, t("Swap the º and < keys"), a.swap_mac_keys, Message::Save(Setting::Flag("swap_mac_keys", !a.swap_mac_keys))));
-        all = all.push(note(i, t("Only on the Apple keyboard."), false));
+        all.push(told_switch(i, Opt::SwapKeys, t("Only on the Apple keyboard.")));
     }
-    all = all.push(switch(i, t("Invert the mouse scroll"), a.invert_mouse_scroll, Message::Save(Setting::Flag("invert_mouse_scroll", !a.invert_mouse_scroll))));
-    all = all.push(note(i, t("The page follows your finger on the wheel, as on a phone. The touchpad stays as it is."), false));
     let hits = chosen_first(&now.layouts, |(code, _)| *code == a.keyboard, |(code, name)| format!("{code} {name}"), &i.set.typed);
     let first = hits.first().map_or(Message::Nothing, |(code, _)| Message::Save(Setting::Word("keyboard", code.clone())));
     let rows = hits.into_iter().map(|(code, name)| choice(i, name.clone(), code.clone(), *code == a.keyboard, Message::Save(Setting::Word("keyboard", code.clone()))));
-    all.push(search(i, t("Search a layout"), first)).push(column(rows).spacing(2)).into()
+    let layout = column![i.e.label(Opt::Layout.name(), 16.0, i.e.theme.colors.text, true), search(i, t("Search a layout"), first), column(rows).spacing(2)].spacing(12);
+    column![(!all.is_empty()).then(|| card(i, all)), whole(i, Opt::Layout, layout)].spacing(16).into()
 }
 
 fn touchpad(i: &Shell) -> Piece<'_> {
@@ -977,45 +1271,48 @@ fn touchpad(i: &Shell) -> Piece<'_> {
         }
     }
     column![
-        title(i, t("Touchpad")),
         note(i, t("Choose a gesture to change what it does. They act when the fingers lift; taking them back first cancels them."), false),
-        rows,
+        whole(i, Opt::Gestures, card(i, vec![rows.into()])),
         note(i, t("3 fingers sideways always change workspace."), false),
     ]
     .spacing(16)
     .into()
 }
 
-fn language(i: &Shell) -> Piece<'_> {
-    let now = &i.e.settings.language;
+fn region(i: &Shell) -> Piece<'_> {
+    let (e, c, now) = (&i.e, &i.e.theme.colors, &i.e.settings.language);
     let name = |code: &str| match code {
         "en" => "English".to_owned(),
         "es" => "Español".to_owned(),
         _ => code.to_owned(),
     };
-    let rows = i18n::all(&i.paths).into_iter().map(|l| choice(i, name(&l), l.clone(), l == *now, Message::Save(Setting::Word("language", l))));
-    column![title(i, t("Language")), column(rows).spacing(2), note(i, t("That of the desktop. Each application has its own."), false)].spacing(16).into()
+    let all = i18n::all(&i.paths).into_iter().map(|l| (name(&l), l == *now, Message::Save(Setting::Word("language", l)))).collect();
+    let language = column![choices(i, Opt::Language, all), inset(note(i, t("That of the desktop. Each application has its own."), false))];
+    // What is chosen, and a list to change it that opens below.
+    let pick = |o: Opt, list: fn(&Shell) -> Piece<'_>| {
+        let is_open = i.set.picking == Some(o);
+        let value = o.now(i).unwrap_or_else(|| t("None").to_owned());
+        let top = line(i, o.name(), row![e.label(value, 16.0, c.accent, true), small_button(i, if is_open { t("Cancel") } else { t("Change") }, false, send(Event::Pick(o)))].spacing(14).align_y(Center));
+        at(i, o, column![top, is_open.then(|| list(i))].spacing(12))
+    };
+    column![card(i, vec![language.into()]), card(i, vec![pick(Opt::Zone, time_zone), pick(Opt::City, city)])].spacing(16).into()
 }
 
 fn time_zone(i: &Shell) -> Piece<'_> {
     let now = &i.set.now;
     let hits = chosen_first(&now.zones, |z| Some(z) == now.zone.as_ref(), Clone::clone, &i.set.typed);
     let first = hits.first().map_or(Message::Nothing, |z| send(Event::Zone((*z).clone())));
-    let rows = hits.into_iter().map(|z| {
+    let rows = hits.into_iter().take(ZONES).map(|z| {
         let time = TimeZone::get(z).map(|tz| i.now.timestamp().to_zoned(tz)).map(|z| format!("{:02}:{:02}", z.hour(), z.minute())).unwrap_or_default();
         choice(i, z.replace('_', " "), time, Some(z) == now.zone.as_ref(), send(Event::Zone(z.clone())))
     });
-    column![title(i, t("Time zone")), search(i, t("Search a city"), first), column(rows).spacing(2)].spacing(16).into()
+    column![search(i, t("Search a city"), first), column(rows).spacing(2)].spacing(12).into()
 }
 
 fn city(i: &Shell) -> Piece<'_> {
     let s = &i.set;
     let place = i.e.settings.place.as_ref();
-    let mut all = column![title(i, t("Weather"))].spacing(16);
-    all = all.push(match place {
-        Some(p) => line(i, t("City"), i.e.label(p.name.clone(), 16.0, i.e.theme.colors.accent, true)),
-        None => note(i, t("Choose a city to see its weather next to the time."), false),
-    });
+    let mut all = column![].spacing(12);
     all = all.push(search(i, t("Search a city, and Enter"), send(Event::Search)));
     if s.busy {
         all = all.push(note(i, t("One moment..."), false));
@@ -1040,22 +1337,20 @@ fn answers(paths: &drg_core::paths::Paths) -> Vec<PathBuf> {
 
 fn privacy(i: &Shell) -> Piece<'_> {
     let c = &i.e.theme.colors;
-    let mut all = column![title(i, t("Privacy"))].spacing(16);
-    all = match &i.camera {
-        None if i.set.now.camera_waits => all.push(note(i, t("This Mac has a webcam, but its driver is missing. \"Update everything\", in Updates, installs it; it may need a restart."), true)),
-        None => all.push(note(i, t("This computer has no webcam."), false)),
+    let mut all = Vec::new();
+    match &i.camera {
+        None if i.set.now.camera_waits => all.push(inset(note(i, t("This Mac has a webcam, but its driver is missing. \"Update everything\", in Updates, installs it; it may need a restart."), true))),
+        None => all.push(inset(note(i, t("This computer has no webcam."), false))),
         Some(cam) => {
-            let users = (!cam.users.is_empty()).then(|| line(i, t("In use by"), i.e.label(cam.users.join(", "), 16.0, c.alert, true)));
-            all.push(switch(i, t("Webcam"), cam.on, Message::SwitchCamera(!cam.on))).push(users).push(note(i, t("Off, no application can open it. It is off each time the computer starts, and the bar has the same switch."), false))
+            let users = (!cam.users.is_empty()).then(|| inset(line(i, t("In use by"), i.e.label(cam.users.join(", "), 16.0, c.alert, true))));
+            all.push(column![told_switch(i, Opt::Webcam, t("Off, no application can open it. It is off each time the computer starts, and the bar has the same switch.")), users].into());
         }
-    };
+    }
     let known = !answers(&i.paths).is_empty();
-    let words = column![i.e.label(t("WhatsApp and Telegram"), 16.0, c.text, false), i.e.label(if known { t("One of them has a permission that you gave for good. Taking it back counts from the next time you open it") } else { t("They ask before using the camera, the microphone or the screen") }, 15.0, c.muted, false)].spacing(2).width(Length::Fill);
-    all.push(rule(i))
-        .push(row![words].push(known.then(|| small_button(i, t("Ask me again"), false, send(Event::AskAgain)))).align_y(Center))
-        .push(rule(i))
-        .push(note(i, t("Hyprland asks when a program captures the screen on its own. The captures of the desktop do not ask."), false))
-        .into()
+    let about = if known { t("One of them has a permission that you gave for good. Taking it back counts from the next time you open it") } else { t("They ask before using the camera, the microphone or the screen") };
+    let again = row![words(i, Opt::AskAgain.name(), about)].push(known.then(|| small_button(i, t("Ask me again"), false, send(Event::AskAgain)))).spacing(12).align_y(Center);
+    all.push(at(i, Opt::AskAgain, again));
+    column![card(i, all), note(i, t("Hyprland asks when a program captures the screen on its own. The captures of the desktop do not ask."), false)].spacing(16).into()
 }
 
 /// The name of a file and the folder it is in, as one would say it.
@@ -1071,7 +1366,7 @@ fn place_of(file: &Path, home: Option<&Path>) -> (String, String) {
 
 fn certificate(i: &Shell) -> Piece<'_> {
     let (s, e, c) = (&i.set, &i.e, &i.e.theme.colors);
-    let mut all = column![title(i, t("Certificate")), note(i, t("Yours, such as the one of the FNMT, to identify yourself in Firefox and to sign with AutoFirma."), false)].spacing(16);
+    let mut all = column![note(i, t("Yours, such as the one of the FNMT, to identify yourself in Firefox and to sign with AutoFirma."), false)].spacing(16);
     let Some(found) = &s.certificates else { return all.push(note(i, t("Looking..."), false)).into() };
     if !found.loaded.is_empty() {
         let rows = found.loaded.iter().map(|name| row![icon(ico::CHECK, 16.0, color(c.accent)), container(e.label(name.clone(), 16.0, c.text, true)).width(Length::Fill).clip(true)].spacing(12).align_y(Center).padding([0, 14]).height(34).into());
@@ -1106,7 +1401,7 @@ fn certificate(i: &Shell) -> Piece<'_> {
     }
     all = all.push(row![small_button(i, t("Look again"), false, send(Event::LookForCertificates))]);
     if !found.has_autofirma {
-        all = all.push(rule(i)).push(in_terminal(i, t("AutoFirma is not installed"), t("Tick it in the list, to sign from the web pages"), t("Choose"), crate::APPS));
+        all = all.push(rule(i)).push(missing(i, t("AutoFirma is not installed"), t("Tick it in the list, to sign from the web pages"), t("Choose"), crate::APPS));
     }
     all.into()
 }
@@ -1135,23 +1430,27 @@ pub fn held(u: &Updates) -> Option<String> {
 }
 
 /// Something that another program does, a terminal most times, with its button.
-fn in_terminal<'a>(i: &Shell, name: &'static str, about: &'static str, button: &'static str, command: &'static [&'static str]) -> Piece<'a> {
-    let (e, c) = (&i.e, &i.e.theme.colors);
-    let words = column![e.label(name, 16.0, c.text, false), e.label(about, 15.0, c.muted, false)].spacing(2).width(Length::Fill);
-    row![words, small_button(i, button, true, Message::Session(command))].align_y(Center).into()
+fn in_terminal<'a>(i: &Shell, o: Opt, about: &'static str, button: &'static str, command: &'static [&'static str]) -> Piece<'a> {
+    at(i, o, missing(i, o.name(), about, button, command))
+}
+
+/// The same, for what has to be installed first.
+fn missing<'a>(i: &Shell, name: &'static str, about: &'static str, button: &'static str, command: &'static [&'static str]) -> Piece<'a> {
+    row![words(i, name, about), small_button(i, button, true, Message::Session(command))].spacing(12).align_y(Center).into()
 }
 
 fn backup(i: &Shell) -> Piece<'_> {
-    if Path::new("/usr/bin/pika-backup").exists() {
-        in_terminal(i, t("Copies of your files"), t("Going back does not touch them: Pika Backup keeps them on another disk"), t("Open"), crate::BACKUP)
+    let copies = if Path::new("/usr/bin/pika-backup").exists() {
+        in_terminal(i, Opt::Copies, t("Pika Backup keeps them on another disk"), t("Open"), crate::BACKUP)
     } else {
-        in_terminal(i, t("Copies of your files"), t("Tick Pika Backup in the list to have them"), t("Choose"), crate::APPS)
-    }
+        in_terminal(i, Opt::Copies, t("Tick Pika Backup in the list to have them"), t("Choose"), crate::APPS)
+    };
+    column![card(i, vec![copies]), note(i, t("The system has its own copies, from before each update: \"Go back to how it was\", in Updates. Going back does not touch your files."), false)].spacing(12).into()
 }
 
 fn pending(i: &Shell) -> Piece<'_> {
-    let (e, c, a, u) = (&i.e, &i.e.theme.colors, &i.e.settings, &i.updates);
-    let mut all = column![title(i, t("Updates"))].spacing(16);
+    let (e, c, u) = (&i.e, &i.e.theme.colors, &i.updates);
+    let mut all = column![].spacing(16);
     let state = match (u.checked, u.pending.len()) {
         (0, _) => t("It has not looked yet.").to_owned(),
         (_, 0) => t("Everything is up to date.").to_owned(),
@@ -1178,11 +1477,11 @@ fn pending(i: &Shell) -> Piece<'_> {
     }
     // Always at hand: drg itself may have a new version, and that is not in the list.
     all = all
-        .push(in_terminal(i, t("Update everything"), t("Opens a terminal with drg update"), t("Update"), crate::UPDATE))
-        .push(in_terminal(i, t("Go back to how it was"), t("With the copy that each update keeps"), t("Go back"), crate::UNDO))
-        .push(backup(i))
-        .push(switch(i, t("Install critical security updates on its own"), a.security_updates, Message::Save(Setting::Flag("security_updates", !a.security_updates))))
-        .push(switch(i, t("Tell me once a day about the rest"), a.update_notices, Message::Save(Setting::Flag("update_notices", !a.update_notices))));
+        .push(card(i, vec![
+            in_terminal(i, Opt::Update, t("Opens a terminal with drg update"), t("Update"), crate::UPDATE),
+            in_terminal(i, Opt::Undo, t("With the copy that each update keeps"), t("Go back"), crate::UNDO),
+        ]))
+        .push(card(i, vec![switch(i, Opt::Security), switch(i, Opt::Notices)]));
     if u.installed_at > 0 {
         let names: Vec<&str> = u.installed.iter().map(|p| p.name.as_str()).collect();
         all = all.push(note(i, tf("Security, installed {}: {}", &[&when(i, u.installed_at), &names.join(", ")]), false));

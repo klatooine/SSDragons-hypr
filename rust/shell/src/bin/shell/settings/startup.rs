@@ -16,7 +16,7 @@ use iced::{
 };
 use shell::feeds::job;
 
-use super::{in_terminal, note, photos, send, title};
+use super::{at, card, missing, note, options::Opt, photos, send};
 use crate::{
     Message, Piece, Shell,
     panels::{gap, rule, small_button},
@@ -143,11 +143,10 @@ pub fn update(s: &mut State, paths: &Paths, event: Event) -> Task<Message> {
 
 pub fn view(i: &Shell) -> Piece<'_> {
     let (e, c, s) = (&i.e, &i.e.theme.colors, &i.set.startup);
-    let name = title(i, t("Startup"));
     if !bootimage::is_installed() {
-        return column![name, in_terminal(i, t("The boot screen is not set up"), t("Say yes to it in the installer to have it"), t("Open"), crate::INSTALLER)].spacing(16).into();
+        return card(i, vec![at(i, Opt::BootPicture, missing(i, t("The boot screen is not set up"), t("Say yes to it in the installer to have it"), t("Open"), crate::INSTALLER))]);
     }
-    let mut head = row![name, gap()].spacing(8).align_y(Center).height(42);
+    let mut head = row![e.label(Opt::BootPicture.name(), 16.0, c.text, true), gap()].spacing(8).align_y(Center).height(42);
     if s.busy {
         head = head.push(e.label(t("Making the startup files..."), 15.0, c.muted, false));
     } else if let Some((_, ready)) = &s.wish {

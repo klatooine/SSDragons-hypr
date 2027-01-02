@@ -19,7 +19,7 @@ use shell::{
 use crate::{
     Message, Piece, Shell,
     panels::{gap, rule, weekday_index},
-    settings::Section,
+    settings::options::Opt,
 };
 
 pub fn drawing(sky: Sky, day: bool) -> &'static [u8] {
@@ -47,7 +47,7 @@ pub fn view(i: &Shell) -> Piece<'_> {
         return container(e.label(t("There is no forecast now."), 16.0, c.muted, false)).padding(24).into();
     };
     let Weather { temp, feels, humidity, wind, sky, day, hours, days } = w;
-    let city = e.piece(CONTROL).hover(color(c.raised)).on_press(Message::Settings(Section::Weather)).around(container(e.label(place.name.clone(), 19.0, c.text, true)).padding([4, 8]));
+    let city = e.piece(CONTROL).hover(color(c.raised)).on_press(Message::Option(Opt::City)).around(container(e.label(place.name.clone(), 19.0, c.text, true)).padding([4, 8]));
     let now = row![
         icon(drawing(*sky, *day), 58.0, color(c.accent)),
         e.label(degrees(*temp), 54.0, c.text, true),

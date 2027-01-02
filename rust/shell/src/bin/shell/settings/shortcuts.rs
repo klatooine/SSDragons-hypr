@@ -17,7 +17,7 @@ use shell::{
     look::{CONTROL, color},
 };
 
-use super::{note, save, search, send, title};
+use super::{note, save, search, send};
 use crate::{
     Message, Piece, Setting, Shell,
     panels::{app_icon, gap, small_button},
@@ -218,7 +218,7 @@ fn propose(i: &mut Shell, keys: Keys) -> Task<Message> {
 pub fn view(i: &Shell) -> Piece<'_> {
     let (e, c, s) = (&i.e, &i.e.theme.colors, &i.set.keys);
     let chosen = &e.settings.shortcuts;
-    let mut all = column![title(i, t("Shortcuts")), note(i, t("Choose one and press its new keys. They stay as you leave them when drg updates."), false)].spacing(16);
+    let mut all = column![note(i, t("Choose one and press its new keys. They stay as you leave them when drg updates."), false)].spacing(16);
     let mut actions = crate::all_shortcuts(i);
     // One that is getting its first keys.
     let fresh = s.open.as_deref().filter(|n| !chosen.contains_key(*n)).and_then(shortcuts::file_of);

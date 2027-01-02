@@ -122,7 +122,7 @@ no shaders or other code.
 
 ## Shortcuts
 
-`Super + H` lists all of them, and Settings, Shortcuts, [changes their keys](docs/manual.md#shortcuts).
+`Super + H` lists all of them, and Settings, Apps and shortcuts, [changes their keys](docs/manual.md#shortcuts).
 
 | Keys | |
 |---|---|
@@ -144,8 +144,10 @@ no shaders or other code.
 On a touchpad, three fingers sideways change workspace, three up open the applications and three down show
 the workspaces. The vertical swipes and the four-finger ones [can be changed](docs/manual.md#touchpad).
 
-Settings, Applications, also turns web pages into applications, such as Apple Music: they
+Settings, Apps and shortcuts, also turns web pages into applications, such as Apple Music: they
 [open with Firefox, without tabs or address bar](docs/manual.md#web-pages-as-applications).
+
+Typing in Settings [searches all the options](docs/manual.md#settings), in English or Spanish.
 
 Most settings are also commands, such as `drg night-light sun` or `drg equalizer rock`. `drg help` lists them.
 
