@@ -90,6 +90,7 @@ APPS=(
   "autofirma|off|AutoFirma, to sign for the Spanish administration, with the FNMT's program for its certificate"
   "nextcloud|on|Nextcloud, your files"
   "pika|on|Pika Backup, copies of your files"
+  "localsend|on|LocalSend, files to and from the phones and computers nearby"
   "|Pictures and video"
   "loupe|on|Loupe, photo viewer"
   "vlc|off|VLC, video"
@@ -1053,7 +1054,19 @@ firewall_rules() {
     # Windows computers that say hello.
     if [[ "$from" == *::* ]]; then port=ff02::c; else port=239.255.255.250; fi
     echo "in proto udp from $from to $port port 3702"
+    # Whoever sends something knocks on this port, and says hello to everybody on it.
+    if in_list localsend "$CHOSEN_APPS"; then printf '%s\n' "in proto tcp from $from to any port 53317" "in proto udp from $from to any port 53317"; fi
   done
+}
+# The port of LocalSend closes when it goes. Written off too, so that it opens if it comes back.
+close_localsend() {
+  local rule rules words
+  mapfile -t rules < <(grep -s ' to any port 53317$' "$FIREWALL" || true)
+  for rule in "${rules[@]}"; do
+    read -ra words <<<"$rule"
+    root ufw --force delete allow "${words[@]}" </dev/null || return 1
+  done
+  ((${#rules[@]} == 0)) || root sed -i '/ to any port 53317$/d' "$FIREWALL"
 }
 
 # Whoever comes in by ssh today must not be left outside.
@@ -1140,6 +1153,11 @@ onlyoffice() {
   if ((DRY)) || pacman -Si onlyoffice-bin >/dev/null 2>&1; then repo_app onlyoffice-bin; else aur_app onlyoffice-bin; fi
 }
 
+# The same.
+localsend() {
+  if ((DRY)) || pacman -Si localsend >/dev/null 2>&1; then repo_app localsend; else aur_app localsend-bin; fi
+}
+
 libreoffice() {
   repo_app libreoffice-fresh || return 1
   [[ "$DRG_LANGUAGE" != es ]] || repo_app libreoffice-fresh-es
@@ -1163,6 +1181,7 @@ app_packages() {
     firefox | thunderbird) echo "$1" "$1-i18n-es-es" ;;
     nextcloud) echo nextcloud-client ;;
     pika) echo pika-backup ;;
+    localsend) echo localsend localsend-bin ;;
     onlyoffice) echo onlyoffice-bin ;;
     libreoffice) echo libreoffice-fresh libreoffice-fresh-es ;;
     netbird) echo netbird-bin netbird-ui-bin ;;
@@ -1233,6 +1252,7 @@ remove_app() {
     ublock) forget_extension "$UBLOCK_ID" ;;
     thunderbird) forget_mail_defaults ;;
     autofirma) root rm -f "$BIN/autofirma" ;;
+    localsend) close_localsend || return 1 ;;
   esac
   for package in $(app_packages "$1"); do if have_package "$package"; then list+=("$package"); fi; done
   ((${#list[@]})) || return 0
@@ -1266,6 +1286,7 @@ apps() {
       bitwarden) optional Bitwarden bitwarden ;;
       nextcloud) optional Nextcloud repo_app nextcloud-client ;;
       pika) optional "Pika Backup" repo_app pika-backup ;;
+      localsend) optional LocalSend localsend ;;
       onlyoffice) optional ONLYOFFICE onlyoffice ;;
       libreoffice) optional LibreOffice libreoffice ;;
       vlc) optional VLC repo_app vlc ;;
