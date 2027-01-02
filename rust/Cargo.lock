@@ -3211,6 +3211,7 @@ dependencies = [
  "iced_layershell",
  "image",
  "jiff",
+ "rustix 1.1.7",
  "scenes",
  "serde",
  "serde_json",

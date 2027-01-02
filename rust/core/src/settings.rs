@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fs, io::ErrorKind};
 use serde::Deserialize;
 use toml_edit::{DocumentMut, Item, Table, value};
 
-use crate::{Failure, Res, at, equalizer::{self, Equalizer, Gains}, paths::{self, Paths}, shortcuts::Keys, theme::Theme};
+use crate::{Failure, Res, at, equalizer::{self, Equalizer, Gains}, mouse::{self, Choice}, paths::{self, Paths}, shortcuts::Keys, theme::Theme};
 
 /// What happens with the theme, or with its wallpaper, when the computer boots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -138,6 +138,19 @@ pub struct Prefs {
     pub swap_mac_keys: bool,
     /// The page follows the finger on the wheel. The touchpad always does.
     pub invert_mouse_scroll: bool,
+    /// From 0, the slowest, to 100.
+    pub mouse_speed: u8,
+    /// The faster the hand, the further the pointer goes.
+    pub mouse_acceleration: bool,
+    /// The two buttons of the mouse, swapped.
+    pub left_handed: bool,
+    /// The DPI that are at hand in the settings.
+    pub mouse_dpis: Vec<u16>,
+    /// The DPI and the polling rate of the mice that let drg choose them, by the name of their
+    /// file in devices/mice. Without it, the profile kept in the mouse decides.
+    pub mice: BTreeMap<String, Choice>,
+    /// The same, while there is a game.
+    pub game_mice: BTreeMap<String, Choice>,
     /// Of the ones in `GESTURES`, those that were changed.
     pub gestures: BTreeMap<String, String>,
     /// The keys of the actions that were changed, by their name in hypr/shortcuts.lua:
@@ -184,6 +197,12 @@ impl Default for Prefs {
             equalizer_bands: [0.0; equalizer::BANDS.len()],
             swap_mac_keys: false,
             invert_mouse_scroll: true,
+            mouse_speed: 50,
+            mouse_acceleration: true,
+            left_handed: false,
+            mouse_dpis: vec![400, 800, 1600, 3200],
+            mice: BTreeMap::new(),
+            game_mice: BTreeMap::new(),
             gestures: BTreeMap::new(),
             shortcuts: BTreeMap::new(),
             security_updates: true,
@@ -259,6 +278,15 @@ impl Prefs {
                 let names = GESTURES.map(|(g, _)| g).join(", ");
                 return Err(Failure(format!("gestures: \"{name} = {job}\" is not right. They are {names}, and each one can do: {}.", GESTURE_JOBS.join(", "))));
             }
+        }
+        if a.mouse_speed > 100 {
+            return Err("mouse_speed: it goes from 0 to 100.".into());
+        }
+        if let Some(d) = a.mouse_dpis.iter().find(|d| !mouse::DPI.contains(d)) {
+            return Err(Failure(format!("mouse_dpis: {d} is not from {} to {}.", mouse::DPI.start(), mouse::DPI.end())));
+        }
+        if let Some((name, _)) = a.mice.iter().chain(&a.game_mice).find(|(_, m)| !mouse::DPI.contains(&m.dpi) || !mouse::RATES.contains(&m.rate)) {
+            return Err(Failure(format!("mice: \"{name}\" needs a dpi from {} to {} and a rate that is one of {}.", mouse::DPI.start(), mouse::DPI.end(), mouse::RATES.map(|r| r.to_string()).join(", "))));
         }
         // One that no longer exists does nothing: an update may drop an action.
         if let Some((name, keys)) = a.shortcuts.iter().find(|(_, k)| !k.is_empty() && Keys::parse(k).is_none()) {
@@ -358,6 +386,27 @@ pub fn set_shortcuts(paths: &Paths, changes: &[(String, Option<String>)]) -> Res
         }
         Ok(())
     })
+}
+
+/// `None`: back to the profile kept in the mouse or, for a game, to what there is without one.
+pub fn set_mouse(paths: &Paths, model: &str, game: bool, choice: Option<Choice>) -> Res<Prefs> {
+    edit(paths, |doc| {
+        let all = doc.entry(if game { "game_mice" } else { "mice" }).or_insert(Item::Table(Table::new()));
+        let all = all.as_table_like_mut().ok_or("\"mice\" has to be a section.")?;
+        all.remove(model);
+        if let Some(c) = choice {
+            let mut t = toml_edit::InlineTable::new();
+            t.insert("dpi", i64::from(c.dpi).into());
+            t.insert("rate", i64::from(c.rate).into());
+            all.insert(model, value(t));
+        }
+        Ok(())
+    })
+}
+
+/// The DPI that are at hand in the settings.
+pub fn set_dpis(paths: &Paths, all: &[u16]) -> Res<Prefs> {
+    update(paths, &["mouse_dpis"], all.iter().map(|d| i64::from(*d)).collect::<toml_edit::Value>())
 }
 
 /// The monitors that workspaces do not change.

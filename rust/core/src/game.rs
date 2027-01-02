@@ -2,7 +2,7 @@
 
 use std::{fs, process::Command, thread};
 
-use crate::{Res, apply, at, paths::{self, Paths}};
+use crate::{Res, apply, at, mouse, paths::{self, Paths}, settings::Prefs};
 
 /// While this file exists, game mode is on. Inside, the power profile there was.
 fn mark(paths: &Paths) -> std::path::PathBuf {
@@ -43,7 +43,11 @@ pub fn set(paths: &Paths, on: bool) -> Res<()> {
             profile(&["set", &before]);
         }
     }
-    apply::apply(paths)
+    let all = apply::apply(paths);
+    if let Err(e) = Prefs::load(paths).map(|p| mouse::game(paths, &p, on)).and_then(|r| Ok(r?)) {
+        eprintln!("{e}");
+    }
+    all
 }
 
 /// A game that was running when the power went leaves the mark behind.

@@ -131,6 +131,15 @@ check "off, there is no mark" no test -e "$work/camera/on"
 ln -s /dev/video0 "$work/proc/11/fd/7"
 check "whoever had it open loses it, and only that one" replugged
 
+# ── The devices ──
+DEVICE_RULES="$work/72-drg-devices.rules"; : >"$CALLS"
+if [[ -x /usr/local/bin/drg ]]; then
+  devices; check "installs the rule of the devices and applies it to the ones that are plugged in" test "$(grep -cE "^sudo (install -D -o root -g root -m 644 [^ ]+ $DEVICE_RULES|udevadm control --reload|udevadm trigger --action=change --subsystem-match=hidraw)$" "$CALLS")" = 3
+else
+  check "without drg there is no rule of the devices" no devices
+  check "and nothing is written" no grep -q "$DEVICE_RULES" "$CALLS"
+fi
+
 # ── Answers ──
 YES=1 DRG_LANGUAGE=es KEYBOARD=es CHOSEN_TOOLS="vim fzf" CHOSEN_APPS="" OPEN_PDF=papers
 save_answers

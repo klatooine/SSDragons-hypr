@@ -108,6 +108,13 @@ pub fn hyprland(t: &Theme, a: &Prefs, game: bool) -> String {
     let swapped: Vec<String> = swapped.iter().map(|k| lua(k)).collect();
     put("swapped_keyboards", format!("{{ {} }}", swapped.join(", ")));
     put("invert_mouse_scroll", a.invert_mouse_scroll.to_string());
+    put("mouse_speed", format!("{:.2}", (f32::from(a.mouse_speed) - 50.0) / 50.0));
+    put("mouse_acceleration", a.mouse_acceleration.to_string());
+    put("left_handed", a.left_handed.to_string());
+    // Hyprland has these for everything that points, and they are only for the mice.
+    let usual = a.mouse_speed == 50 && a.mouse_acceleration && !a.left_handed;
+    let touchpads: Vec<String> = if usual { Vec::new() } else { system::touchpads().iter().map(|n| lua(n)).collect() };
+    put("touchpads", format!("{{ {} }}", touchpads.join(", ")));
     let gestures: Vec<String> = a.gestures().iter().map(|(name, job)| format!("{name} = {}", lua(job))).collect();
     put("gestures", format!("{{ {} }}", gestures.join(", ")));
     let shortcuts: Vec<String> = a.shortcuts.iter().map(|(name, keys)| format!("[{}] = {}", lua(name), lua(&Keys::parse(keys).map_or_else(String::new, |k| k.hyprland())))).collect();

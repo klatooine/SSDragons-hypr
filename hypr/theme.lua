@@ -9,7 +9,8 @@ local theme = {
   corner = 16, curve = 2.4, game = false,
   shadow = true, shadow_range = 18, shadow_active = "rgba(00000066)", shadow_inactive = "rgba(00000066)",
   blur = false, motion = "smooth", animated = true, speed = 1, entrance = "theme", travel = "theme",
-  screens = {}, fixed_screens = {}, swapped_keyboards = {}, invert_mouse_scroll = true, shortcuts = {},
+  screens = {}, fixed_screens = {}, swapped_keyboards = {}, invert_mouse_scroll = true,
+  mouse_speed = 0, mouse_acceleration = true, left_handed = false, touchpads = {}, shortcuts = {},
   gestures = {
     three_up = "apps", three_down = "workspaces", four_up = "maximize", four_down = "terminal",
     four_left = "nothing", four_right = "nothing",

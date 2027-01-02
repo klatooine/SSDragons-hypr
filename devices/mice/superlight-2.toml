@@ -1,0 +1,6 @@
+name = "Logitech Pro X Superlight 2"
+protocol = "hidpp20"
+wireless = "046d:40a9"
+cable = "046d:c09b"
+buttons = "usual"
+tested = false

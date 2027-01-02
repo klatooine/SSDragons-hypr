@@ -1,3 +1,5 @@
+mod device;
+
 use std::{
     env,
     fs::{self, File, TryLockError},
@@ -12,7 +14,8 @@ use std::{
 use drg_core::{
     Failure, Res,
     apply::{apply, load, run_quiet, tell},
-    boot, bootimage::{self, Failed}, calc, camera, capture, equalizer::Equalizer, gallery, game, hello, i18n, night,
+    boot, bootimage::{self, Failed}, calc, camera, capture, equalizer::Equalizer, gallery, game, hello, i18n, mouse, night,
+    mouse::Choice,
     paths::{self, Paths},
     settings::{self, Prefs},
     shortcuts::{self, Action, Keys},
@@ -48,6 +51,13 @@ Look
   drg mac-keys on|off             swaps the º and < keys of a Mac
   drg mouse-scroll inverted|normal
                                   inverted follows your finger, as on a phone
+  drg mouse speed <0-100>         that of the pointer, for any mouse
+  drg mouse acceleration|left-handed on|off
+  drg mouse                       its DPI, polling rate and battery, if drg knows the model
+  drg mouse dpi|rate <number>     changes them: the rate is in hertz
+  drg mouse game <dpi> <hertz>|off
+                                  others while game mode is on
+  drg mouse default               leaves it as the profile kept in the mouse says
   drg gesture                     what each swipe on the touchpad does
   drg gesture <which> <what>      changes it: drg gesture three_up apps
   drg shortcut                    the shortcuts that can be changed
@@ -77,6 +87,9 @@ Other
                                   themes, monitors, mouse or updates
   drg system                      processor, graphics, memory, disk and watts
   drg calc <sum>
+  drg device                      the mice whose DPI drg can change, and which ones are here
+  drg device report               writes the file of one that is missing. It only asks the mouse
+  drg device try|forget <file>    uses that file on this computer, until it restarts
   drg app                         the web pages that are applications
   drg app add <name> <address>    makes one: drg app add Spotify open.spotify.com
   drg app open|remove <which>     removing it forgets its session
@@ -112,6 +125,40 @@ fn run(args: &[&str]) -> Res<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
+fn the_mouse(paths: &Paths) -> Res<(mouse::Model, mouse::Seen)> {
+    let (model, seen) = mouse::look(paths).ok_or("There is no mouse here that drg can change. Those that it knows: \"drg device\". To add yours: \"drg device report\".")?;
+    Ok((model, seen?))
+}
+
+fn without_game(paths: &Paths, model: &mouse::Model, seen: &mouse::Seen) -> Res<Choice> {
+    Ok(mouse::without_game(&Prefs::load(paths)?, &model.id, seen, game::is_on(paths)).0)
+}
+
+/// First in the mouse: what it does not accept is not kept.
+fn choose_mouse(paths: &Paths, model: &mouse::Model, choice: Option<Choice>) -> Res<()> {
+    // During a game with its own values, this one waits until it ends.
+    if !mouse::is_playing(&Prefs::load(paths)?, &model.id, game::is_on(paths)) {
+        mouse::put(model, choice)?;
+    }
+    settings::set_mouse(paths, &model.id, false, choice)?;
+    let _ = tell("shell", "reload");
+    Ok(())
+}
+
+/// The closest to what was written that the mouse has.
+fn to_choice(seen: &mouse::Seen, before: Choice, dpi: Option<&str>, rate: Option<&str>) -> Res<Choice> {
+    let mut want = before;
+    if let Some(n) = dpi {
+        let n: u32 = n.parse().map_err(|_| Failure::from("The DPI is a number, such as 800."))?;
+        want.dpi = seen.dpis.nearest(n.min(u16::MAX.into()) as u16).ok_or("This mouse does not say which DPI it has.")?;
+    }
+    if let Some(n) = rate {
+        let found = seen.rates.iter().copied().find(|r| r.to_string() == n);
+        want.rate = found.ok_or_else(|| Failure(format!("This mouse, as it is connected now, has: {}.", seen.rates.iter().map(u16::to_string).collect::<Vec<_>>().join(", "))))?;
+    }
+    Ok(want)
+}
+
 fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
     let set = |key: &str, value: toml_edit::Value| settings::update(paths, &[key], value).and_then(|_| apply(paths));
     let minutes = |n: &str| n.parse::<i64>().map_err(|_| Failure::from("That has to be a number of minutes."));
@@ -127,11 +174,13 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
             for t in &themes {
                 println!("{:<12} {} wallpapers", t.id, wallpapers::of(t).len());
             }
+            let failures: Vec<Failure> = failures.into_iter().chain(mouse::models(paths).1).collect();
             if !failures.is_empty() {
                 let list: Vec<String> = failures.iter().map(ToString::to_string).collect();
                 return Err(Failure(list.join("\n")));
             }
         }
+        ["device", rest @ ..] => device::run(paths, rest)?,
         // Each new terminal calls it.
         ["hello"] => hello::say(paths)?,
         ["apply"] => apply(paths)?,
@@ -263,6 +312,40 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
         ["keyboard", which] => set("keyboard", (*which).into())?,
         ["mac-keys", on @ ("on" | "off")] => set("swap_mac_keys", (*on == "on").into())?,
         ["mouse-scroll", way @ ("inverted" | "normal")] => set("invert_mouse_scroll", (*way == "inverted").into())?,
+        ["mouse"] => {
+            let (model, seen) = the_mouse(paths)?;
+            println!("{}\n{} DPI\n{} Hz, of {}", model.name, seen.now.dpi, seen.now.rate, seen.rates.iter().map(u16::to_string).collect::<Vec<_>>().join(", "));
+            if let Some(b) = mouse::battery() {
+                println!("{}%{}", b.percent, if b.charging { ", charging" } else { "" });
+            }
+            println!("{}", if seen.by_itself { "As the profile kept in the mouse says." } else { "As chosen here." });
+            if let Some(g) = Prefs::load(paths)?.game_mice.get(&model.id) {
+                println!("In game mode: {} DPI, {} Hz", g.dpi, g.rate);
+            }
+        }
+        ["mouse", "default"] => choose_mouse(paths, &the_mouse(paths)?.0, None)?,
+        ["mouse", "dpi", n] => {
+            let (model, seen) = the_mouse(paths)?;
+            let want = to_choice(&seen, without_game(paths, &model, &seen)?, Some(n), None)?;
+            choose_mouse(paths, &model, Some(want))?;
+            println!("{} DPI", want.dpi);
+        }
+        ["mouse", "rate", n] => {
+            let (model, seen) = the_mouse(paths)?;
+            choose_mouse(paths, &model, Some(to_choice(&seen, without_game(paths, &model, &seen)?, None, Some(n))?))?;
+        }
+        ["mouse", "game", rest @ ..] if rest == ["off"] || rest.len() == 2 => {
+            let (model, seen) = the_mouse(paths)?;
+            let want = if let [dpi, rate] = rest { Some(to_choice(&seen, seen.now, Some(dpi), Some(rate))?) } else { None };
+            let prefs = settings::set_mouse(paths, &model.id, true, want)?;
+            if game::is_on(paths) {
+                mouse::put(&model, mouse::wanted(&prefs, &model.id, true))?;
+            }
+            let _ = tell("shell", "reload");
+        }
+        ["mouse", "speed", n] => set("mouse_speed", n.parse::<u8>().ok().filter(|n| *n <= 100).map(i64::from).ok_or("The speed goes from 0 to 100.")?.into())?,
+        ["mouse", "acceleration", on @ ("on" | "off")] => set("mouse_acceleration", (*on == "on").into())?,
+        ["mouse", "left-handed", on @ ("on" | "off")] => set("left_handed", (*on == "on").into())?,
         ["gesture"] => {
             for (name, job) in Prefs::load(paths)?.gestures() {
                 println!("{name:<12} {job}");

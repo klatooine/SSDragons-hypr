@@ -1,7 +1,9 @@
 //! Everything that can be chosen, by sections.
 
+mod devices;
 mod firewall;
 pub mod health;
+mod mouse;
 pub mod options;
 mod printers;
 mod shortcuts;
@@ -104,7 +106,7 @@ impl Group {
         match self {
             Self::Look => Section::Themes,
             Self::Apps => Section::Apps,
-            Self::Devices => Section::Mouse,
+            Self::Devices => Section::Devices,
             Self::Region => Section::Region,
             Self::Safety => Section::Privacy,
             Self::Screens => Section::Screen,
@@ -121,7 +123,8 @@ impl Group {
 
     fn pages(self, i: &Shell) -> Vec<Section> {
         let mut all: Vec<_> = Section::ALL.into_iter().filter(|s| s.group() == self && s.is_here(i)).collect();
-        all.sort_by_cached_key(|s| plain_text(s.name()));
+        // The one that shows them all goes first.
+        all.sort_by_cached_key(|s| (*s != Section::Devices, plain_text(s.name())));
         all
     }
 }
@@ -136,6 +139,7 @@ pub enum Section {
     Screen,
     Night,
     Saver,
+    Devices,
     Mouse,
     Keyboard,
     Touchpad,
@@ -153,7 +157,7 @@ pub enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 20] = [Self::Themes, Self::Motion, Self::Startup, Self::Screen, Self::Night, Self::Saver, Self::Mouse, Self::Keyboard, Self::Touchpad, Self::Printers, Self::Apps, Self::Shortcuts, Self::Region, Self::Privacy, Self::Firewall, Self::Certificate, Self::Updates, Self::Health, Self::Backup, Self::Game];
+    const ALL: [Self; 21] = [Self::Themes, Self::Motion, Self::Startup, Self::Screen, Self::Night, Self::Saver, Self::Devices, Self::Mouse, Self::Keyboard, Self::Touchpad, Self::Printers, Self::Apps, Self::Shortcuts, Self::Region, Self::Privacy, Self::Firewall, Self::Certificate, Self::Updates, Self::Health, Self::Backup, Self::Game];
 
     /// For `drg panel`.
     pub fn of(name: &str) -> Option<Self> {
@@ -164,6 +168,7 @@ impl Section {
             "screen" | "monitors" => Self::Screen,
             "night" => Self::Night,
             "screensaver" => Self::Saver,
+            "devices" => Self::Devices,
             "mouse" => Self::Mouse,
             "keyboard" => Self::Keyboard,
             "touchpad" => Self::Touchpad,
@@ -190,6 +195,7 @@ impl Section {
             Self::Screen => t("Monitors"),
             Self::Night => t("Night light"),
             Self::Saver => t("Screensaver and lock"),
+            Self::Devices => t("All"),
             Self::Mouse => t("Mouse"),
             Self::Keyboard => t("Keyboard"),
             Self::Touchpad => t("Touchpad"),
@@ -211,7 +217,7 @@ impl Section {
         match self {
             Self::Themes | Self::Motion | Self::Startup => Group::Look,
             Self::Screen | Self::Night | Self::Saver => Group::Screens,
-            Self::Mouse | Self::Keyboard | Self::Touchpad | Self::Printers => Group::Devices,
+            Self::Devices | Self::Mouse | Self::Keyboard | Self::Touchpad | Self::Printers => Group::Devices,
             Self::Apps | Self::Shortcuts => Group::Apps,
             Self::Region => Group::Region,
             Self::Privacy | Self::Firewall | Self::Certificate => Group::Safety,
@@ -345,6 +351,9 @@ pub struct State {
     /// The one that has just been loaded.
     done: Option<PathBuf>,
     printers: printers::State,
+    pub mouse: mouse::State,
+    /// The printers that were added, by name.
+    queues: Vec<String>,
     pub keys: shortcuts::State,
     firewall: firewall::State,
     health: health::State,
@@ -370,6 +379,7 @@ impl State {
         (self.q, self.nth, self.aim, self.picking) = (String::new(), 0, None, None);
         (self.password, self.file, self.done) = (String::new(), None, None);
         self.printers.closed();
+        self.mouse.closed();
         self.keys.closed();
         self.firewall.closed();
         self.health.closed();
@@ -430,6 +440,8 @@ pub enum Event {
     File(PathBuf),
     Password(String),
     Printers(printers::Event),
+    Mouse(mouse::Event),
+    Queues(Vec<String>),
     Shortcuts(shortcuts::Event),
     Firewall(firewall::Event),
     Health(health::Event),
@@ -453,7 +465,7 @@ fn send(e: Event) -> Message {
     Message::Set(e)
 }
 
-pub fn load() -> Task<Message> {
+pub fn load(i: &Shell) -> Task<Message> {
     let look = || {
         Box::new(Loaded {
             monitors: screens::monitors(),
@@ -466,7 +478,8 @@ pub fn load() -> Task<Message> {
             camera_waits: camera::waits_for_driver(),
         })
     };
-    Task::perform(job(look), |l| l.map_or(Message::Nothing, |l| send(Event::Loaded(l))))
+    // The search needs to know if there is a mouse with options of its own.
+    Task::batch([Task::perform(job(look), |l| l.map_or(Message::Nothing, |l| send(Event::Loaded(l)))), mouse::look(i)])
 }
 
 /// Once Hyprland has had time to change it.
@@ -717,6 +730,8 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
             return operation::focus("password");
         }
         Event::Shortcuts(e) => return shortcuts::update(i, e),
+        Event::Mouse(e) => return mouse::update(i, e),
+        Event::Queues(all) => s.queues = all,
         Event::Printers(e) => return printers::update(&mut s.printers, e),
         Event::Firewall(e) => return firewall::update(&mut s.firewall, i.open.is_some(), e),
         Event::Health(e) => return health::update(&mut s.health, e),
@@ -756,6 +771,8 @@ pub fn look_for(i: &Shell, section: Section) -> Task<Message> {
         Section::Certificate => look_for_certificates(),
         Section::Startup => startup::look(&i.paths),
         Section::Firewall => firewall::look(),
+        Section::Devices => devices::look(i),
+        Section::Mouse => mouse::look(i),
         Section::Apps => webapps::look(),
         Section::Health => health::look(),
         _ => Task::none(),
@@ -877,7 +894,8 @@ fn page(i: &Shell) -> Piece<'_> {
         Section::Screen => screen(i),
         Section::Night => night_light(i),
         Section::Saver => saver(i),
-        Section::Mouse => mouse(i),
+        Section::Devices => devices::view(i),
+        Section::Mouse => mouse::view(i),
         Section::Keyboard => keyboard(i),
         Section::Touchpad => touchpad(i),
         Section::Printers => whole(i, Opt::Printers, printers::view(i)),
@@ -1233,10 +1251,6 @@ fn chosen_first<'a, T>(all: &'a [T], is_chosen: impl Fn(&T) -> bool, text: impl 
     r.extend(rest);
     r.truncate(MOST);
     r
-}
-
-fn mouse(i: &Shell) -> Piece<'_> {
-    card(i, vec![told_switch(i, Opt::Scroll, t("The page follows your finger on the wheel, as on a phone. The touchpad stays as it is."))])
 }
 
 fn keyboard(i: &Shell) -> Piece<'_> {

@@ -232,12 +232,40 @@ fn apple_names(devices: &str) -> Vec<String> {
     let mut all: Vec<String> = Vec::new();
     // One block per device, with a line for its name and another for what it handles.
     for block in devices.split("\n\n").filter(|b| b.lines().any(|l| l.starts_with("H:") && l.contains("kbd"))) {
-        let name = block.lines().find_map(|l| l.strip_prefix("N: Name=\"")?.strip_suffix('"')).unwrap_or_default();
+        let name = device_name(block);
         if name.starts_with("Apple") {
             let name = name.to_lowercase().replace(' ', "-");
             if !all.contains(&name) {
                 all.push(name);
             }
+        }
+    }
+    all
+}
+
+fn device_name(block: &str) -> &str {
+    block.lines().find_map(|l| l.strip_prefix("N: Name=\"")?.strip_suffix('"')).unwrap_or_default()
+}
+
+/// The touchpads, named the way Hyprland does.
+pub fn touchpads() -> Vec<String> {
+    let all = fs::read_to_string("/proc/bus/input/devices").unwrap_or_default();
+    all.split("\n\n").filter(|b| is_touchpad(b)).map(|b| device_name(b).to_lowercase().replace(' ', "-")).collect()
+}
+
+/// What the mice that are plugged in are called.
+pub fn mice() -> Vec<String> {
+    mouse_names(&fs::read_to_string("/proc/bus/input/devices").unwrap_or_default())
+}
+
+fn mouse_names(devices: &str) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    for b in devices.split("\n\n") {
+        let last = |what: &str| b.lines().find_map(|l| l.strip_prefix(what)?.split_whitespace().last()).and_then(|w| u64::from_str_radix(w, 16).ok()).unwrap_or_default();
+        let name = device_name(b).to_owned();
+        // It moves both ways and is plugged in somewhere: some programs make one up.
+        if last("B: REL=") & 3 == 3 && !b.contains("Sysfs=/devices/virtual/") && !name.is_empty() && !all.contains(&name) {
+            all.push(name);
         }
     }
     all
@@ -371,6 +399,13 @@ mod tests {
     fn keyboards_from_apple() {
         let devices = "I: Bus=0003 Vendor=05ac\nN: Name=\"Apple Inc. Apple Internal Keyboard / Trackpad\"\nH: Handlers=sysrq kbd event5 leds\n\nN: Name=\"Apple Mouse\"\nH: Handlers=mouse0 event6\n\nN: Name=\"Power Button\"\nH: Handlers=kbd event0\n";
         assert_eq!(super::apple_names(devices), ["apple-inc.-apple-internal-keyboard-/-trackpad"]);
+    }
+
+    #[test]
+    fn names_of_mice() {
+        let one = |name: &str, path: &str, rel: &str| format!("I: Bus=0003\nN: Name=\"{name}\"\nS: Sysfs=/devices/{path}/input/input9\nB: EV=17\nB: REL={rel}\n");
+        let devices = [one("Logitech G Pro", "pci0000:00/usb1", "1943"), one("Logitech G Pro", "pci0000:00/usb2", "1943"), one("A keyboard", "pci0000:00/usb1", "1040"), one("made up", "virtual", "3")].join("\n");
+        assert_eq!(super::mouse_names(&devices), ["Logitech G Pro"]);
     }
 
     #[test]

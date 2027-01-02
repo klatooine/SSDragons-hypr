@@ -2,6 +2,9 @@ hl.config({
   input = {
     kb_layout = require("theme").keyboard,
     natural_scroll = require("theme").invert_mouse_scroll, -- the mouse; the touchpad has its own
+    sensitivity = require("theme").mouse_speed,
+    accel_profile = require("theme").mouse_acceleration and "" or "flat",
+    left_handed = require("theme").left_handed,
     follow_mouse = 1,
     repeat_delay = 300,
     repeat_rate = 40,
@@ -20,6 +23,11 @@ hl.config({
     allow_workspace_cycles = true,
   },
 })
+
+-- The speed, the acceleration and the buttons above are those of the mouse.
+for _, name in ipairs(require("theme").touchpads) do
+  hl.device({ name = name, sensitivity = 0, accel_profile = "adaptive", left_handed = false })
+end
 
 -- The key next to the 1 and the one next to the left Shift, swapped on the Apple
 -- keyboard. The option is ours: system/xkb.

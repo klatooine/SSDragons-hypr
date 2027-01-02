@@ -148,6 +148,9 @@ Settings, Apps and shortcuts, also turns web pages into applications, such as Ap
 [open with Firefox, without tabs or address bar](docs/manual.md#web-pages-as-applications).
 
 Typing in Settings [searches all the options](docs/manual.md#settings), in English or Spanish.
+With a Logitech Superlight, Superlight 2 or G Pro Wireless, Settings, Devices, Mouse, also has its
+[DPI and polling rate](docs/manual.md#dpi-and-polling-rate), and the bar its battery. Another mouse is
+[a small file that you can add](devices/README.md).
 
 Most settings are also commands, such as `drg night-light sun` or `drg equalizer rock`. `drg help` lists them.
 

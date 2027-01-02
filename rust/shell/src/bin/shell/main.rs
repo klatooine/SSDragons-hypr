@@ -49,6 +49,7 @@ use shell::{
     feeds::{self, Workspaces, Pulse, Sound},
     latest::Latest,
     health::{self, Health},
+    mouse,
     updates::{self, Told, Updates},
 };
 use jiff::{Zoned, civil::Date, tz::TimeZone};
@@ -56,6 +57,7 @@ use drg_core::{
     Failure, Res,
     agenda::Agenda,
     battery::Battery,
+    mouse::Charge,
     details::{Details, Space},
     equalizer::{self, Equalizer, Gains},
     system, calc, camera::{self, Camera}, capture::{self, Recording}, game, night,
@@ -252,6 +254,8 @@ enum Message {
     UseDevice(Device),
     Details(Details),
     Battery(Option<Battery>),
+    /// That of a wireless mouse.
+    Mouse(Option<Charge>),
     Power(Profile),
     Camera(Option<Camera>),
     SwitchCamera(bool),
@@ -354,6 +358,8 @@ struct Shell {
     details: Option<Details>,
     /// `None`: not read yet.
     battery: Option<Option<Battery>>,
+    /// The battery of the mouse. `None`: it is off, or there is none.
+    mouse: Option<Charge>,
     history: History,
     tray: Vec<TrayIcon>,
     photos: HashMap<usize, Handle>,
@@ -442,6 +448,7 @@ fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell
             tab: Tab::Cpu,
             details: None,
             battery: None,
+            mouse: None,
             history: History::default(),
             tray: Vec::new(),
             photos: HashMap::new(),
@@ -487,6 +494,7 @@ fn watch(i: &Shell) -> Subscription<Message> {
         Subscription::run(|| feeds::from_socket("shell")).map(Message::Order),
         Subscription::run(notices::watch).map(Message::Notice),
         Subscription::run(tray::watch).map(Message::Tray),
+        Subscription::run(mouse::watch).map(Message::Mouse),
         Subscription::run(music::watch).map(Message::NowPlaying),
         Subscription::run(feeds::from_agenda).map(Message::Agenda),
         Subscription::run(updates::watch).map(Message::Updates),
@@ -620,7 +628,7 @@ fn open_panel(i: &mut Shell, p: Panel) -> Task<Message> {
         Panel::Settings => {
             read_shortcuts(i);
             i.touchpad = system::has_touchpad();
-            Task::batch([settings::load(), look_for_apps(i.app_photos.clone()), thumbnails(i), settings::look_for(i, i.set.section)])
+            Task::batch([settings::load(i), look_for_apps(i.app_photos.clone()), thumbnails(i), settings::look_for(i, i.set.section)])
         }
         _ => Task::none(),
     };
@@ -1110,6 +1118,7 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
             i.details = Some(d);
         }
         Message::Battery(b) => i.battery = Some(b),
+        Message::Mouse(m) => i.mouse = m,
         Message::Power(p) => {
             if let Some(power) = &mut i.pulse.power {
                 power.now = p;

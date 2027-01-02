@@ -3,8 +3,8 @@
 use iced::{Color, Element, widget::svg};
 
 macro_rules! icons {
-    ($($name:ident = $stroke:literal),* $(,)?) => {
-        $(pub const $name: &[u8] = concat!(
+    ($($(#[$about:meta])* $name:ident = $stroke:literal),* $(,)?) => {
+        $($(#[$about])* pub const $name: &[u8] = concat!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">"##,
             $stroke, "</svg>").as_bytes();)*
     };
@@ -81,6 +81,8 @@ icons! {
     SNOW = r#"<path d="M5.500 12a3.200 3.200 0 01-.3-6.400 5 5 0 019.600.9 2.800 2.800 0 01-.3 5.500zM6 15.500v.01M10 15.500v.01M14 15.500v.01M8 18v.01M12 18v.01"/>"#,
     STORM = r#"<path d="M5.500 12a3.200 3.200 0 01-.3-6.400 5 5 0 019.600.9 2.800 2.800 0 01-.3 5.500M10.800 9.500L8 13.700h3.500L9.500 18"/>"#,
     FOG = r#"<path d="M3 6h9M15 6h2M3 10h2M8 10h9M3 14h10M16 14h1"/>"#,
+    /// The one of its page.
+    MOUSE_BIG = r#"<g transform="translate(4 0) scale(.1)" stroke-width="3.500"><path d="M60 8c33 0 46 24 46 62 0 20-4 32-4 52 0 42-14 70-42 70s-42-28-42-70c0-20-4-32-4-52C14 32 27 8 60 8z" fill="white" fill-opacity=".12"/><path d="M60 8v26M60 66v22M16 86c14 8 30 8 44 2 14 6 30 6 44-2M15 100c-3 10-2 18 1 26"/><rect x="53" y="34" width="14" height="32" rx="7"/></g>"#,
     BOLT = r#"<path d="M11 2.500L4.500 11H10l-1 6.500L15.500 9H10z"/>"#,
 }
 

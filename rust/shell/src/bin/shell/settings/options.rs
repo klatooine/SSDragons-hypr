@@ -9,7 +9,7 @@ use drg_core::{
 };
 use shell::apps::plain_text;
 
-use super::{Section, send};
+use super::{Section, mouse, send};
 use crate::{Message, Setting, Shell};
 
 /// As many as are seen at once.
@@ -64,6 +64,17 @@ options! {
     Warmth = Night, N_("How warm"), "night temperature kelvin noche temperatura calidez color";
     Screensaver = Saver, N_("Screensaver"), "idle minutes inactive salvapantallas inactivo minutos";
     LockAfter = Saver, N_("Lock, after the screensaver"), "password idle bloquear bloqueo contrasena inactivo";
+    Devices = Devices, N_("What is plugged in"), "devices hardware peripherals dispositivos aparatos conectado";
+    Dpi = Mouse, N_("Sensitivity (DPI)"), "cpi logitech superlight sensibilidad raton";
+    SavedDpi = Mouse, N_("Saved values"), "dpi presets guardados raton sensibilidad";
+    PollingRate = Mouse, N_("Polling rate (Hz)"), "hertz report mouse hercios sondeo raton tasa";
+    GameMouse = Mouse, N_("Other values in game mode"), "dpi polling games profile juego juegos perfil raton";
+    GameDpi = Mouse, N_("DPI in games"), "sensitivity sensibilidad juego juegos raton";
+    GameRate = Mouse, N_("Polling rate in games (Hz)"), "hertz sondeo juego juegos raton";
+    PointerSpeed = Mouse, N_("Pointer speed"), "cursor fast slow sensitivity velocidad puntero raton rapido lento";
+    Acceleration = Mouse, N_("Acceleration"), "pointer precision flat adaptive aceleracion puntero raton";
+    LeftHanded = Mouse, N_("Left-handed"), "swap buttons zurdo zurda botones raton izquierda";
+    MouseProfile = Mouse, N_("DPI and polling rate come from"), "profile onboard memory ghub perfil memoria raton";
     Scroll = Mouse, N_("Invert the mouse scroll"), "wheel natural direction raton rueda desplazamiento natural invertir";
     KeysLight = Keyboard, N_("Light of the keys"), "backlight brightness teclado retroiluminacion brillo";
     SwapKeys = Keyboard, N_("Swap the º and < keys"), "mac apple teclado macbook teclas";
@@ -121,6 +132,8 @@ impl Opt {
             Self::Speed | Self::Entrance | Self::Travel => a.animations != Animations::Off,
             Self::Rotation => a.boot_theme == drg_core::settings::OnBoot::Random,
             Self::Webcam => i.camera.is_some(),
+            Self::Dpi | Self::SavedDpi | Self::PollingRate | Self::GameMouse | Self::MouseProfile => i.set.mouse.answers(),
+            Self::GameDpi | Self::GameRate => mouse::now(i, self).is_some(),
             _ => self.section().is_here(i),
         }
     }
@@ -133,6 +146,9 @@ impl Opt {
             Self::MailStyle => flag("mail_style", a.mail_style),
             Self::Blur => flag("blur", a.blur),
             Self::Scroll => flag("invert_mouse_scroll", a.invert_mouse_scroll),
+            Self::Acceleration => flag("mouse_acceleration", a.mouse_acceleration),
+            Self::LeftHanded => flag("left_handed", a.left_handed),
+            Self::GameMouse => mouse::in_games(i),
             Self::SwapKeys => flag("swap_mac_keys", a.swap_mac_keys),
             Self::Security => flag("security_updates", a.security_updates),
             Self::Notices => flag("update_notices", a.update_notices),
@@ -154,6 +170,8 @@ impl Opt {
             Self::Speed => format!("{}%", a.animation_speed),
             Self::Brightness => format!("{:.0}%", now.light? * 100.0),
             Self::KeysLight => format!("{:.0}%", now.keys_light? * 100.0),
+            Self::PointerSpeed => format!("{}%", a.mouse_speed),
+            Self::Dpi | Self::PollingRate | Self::GameDpi | Self::GameRate => return mouse::now(i, self),
             Self::Warmth => format!("{} K", a.night_warmth),
             Self::Screensaver => minutes(a.screensaver),
             Self::Layout => a.keyboard.clone(),
@@ -186,7 +204,10 @@ fn look(q: &str, is_here: impl Fn(Opt) -> bool) -> Vec<(u32, Opt)> {
             let (page, english, words) = o.told();
             // Also by its English name: there are guides in that language.
             let rest = [english, words, page.name(), page.group().name()].join(" ");
-            Some((score(&typed, &plain_text(o.name()), &plain_text(&rest))?, *o))
+            let name = plain_text(o.name());
+            let is_it = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).eq(&typed);
+            // Its whole name goes before those that also have it inside.
+            Some((score(&typed, &name, &plain_text(&rest))? + if is_it { 100 } else { 0 }, *o))
         })
         .collect();
     // Of those that fit the same, in the order of the list.
@@ -225,7 +246,7 @@ mod tests {
 
     #[test]
     fn found_by_other_words() {
-        for (q, o) in [("raton", Opt::Scroll), ("Ratón rueda", Opt::Scroll), ("cortafuegos", Opt::Firewall), ("hz", Opt::Rate), ("fondo", Opt::Wallpaper), ("salvapantallas", Opt::Screensaver), ("bright", Opt::Brightness), ("FNMT", Opt::Certificate), ("imprimir", Opt::Printers), ("night light", Opt::Night), ("idioma", Opt::Language)] {
+        for (q, o) in [("raton", Opt::Dpi), ("zurdo", Opt::LeftHanded), ("puntero", Opt::PointerSpeed), ("game mode", Opt::Game), ("Ratón rueda", Opt::Scroll), ("cortafuegos", Opt::Firewall), ("refresco", Opt::Rate), ("hz", Opt::PollingRate), ("fondo", Opt::Wallpaper), ("salvapantallas", Opt::Screensaver), ("bright", Opt::Brightness), ("FNMT", Opt::Certificate), ("imprimir", Opt::Printers), ("night light", Opt::Night), ("idioma", Opt::Language)] {
             assert_eq!(first(q), Some(o), "{q}");
         }
         assert_eq!((first(""), first("  "), first("xyzzy"), first("night xyzzy")), (None, None, None, None));

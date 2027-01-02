@@ -118,10 +118,45 @@ in Spanish: "hz", "raton", "wallpaper" or "cortafuegos" find theirs in either la
 
 ## Mouse and keyboard
 
+Settings, Devices, shows what is plugged in, and a way to the options of each.
+
+![Settings, Devices](../art/screenshots/devices.jpg)
+
 The mouse wheel comes inverted, as on a phone. The installer asks, and Settings, Devices, Mouse, or
-`drg mouse-scroll normal` changes it. The touchpad is not affected.
+`drg mouse-scroll normal` changes it. The same page has the speed of the pointer, its acceleration and the
+buttons for left-handed people (`drg mouse speed 60`, `drg mouse acceleration off`, `drg mouse left-handed on`).
+None of this affects the touchpad.
 
 If a Mac has the `º` and `<` keys swapped, Settings, Devices, Keyboard, swaps them back, only for the Apple keyboard.
+
+### DPI and polling rate
+
+The battery of a wireless mouse is in the bar, next to the notifications, while the mouse is on. This
+works with any mouse whose battery Linux can read.
+
+With a mouse that drg knows, Settings, Devices, Mouse, also has the DPI, the polling rate and other values that
+come and go with game mode. It only lists what the mouse supports as it is connected.
+Today they are the Logitech Pro X Superlight, the Superlight 2 and the G Pro Wireless, and
+[anybody can add theirs](../devices/README.md) with a small file that `drg device report` writes.
+
+![Settings, Devices, Mouse, with a Superlight 2](../art/screenshots/mouse.jpg)
+
+| Command | |
+|---|---|
+| `drg mouse` | what the mouse has now |
+| `drg mouse dpi 800` | change the DPI |
+| `drg mouse rate 1000` | change the polling rate, in Hz |
+| `drg mouse game 800 4000` | other DPI and polling rate while game mode is on; `drg mouse game off` removes them |
+| `drg mouse default` | go back to the profile stored in the mouse |
+| `drg device` | the mice that drg knows |
+
+drg does not write to the memory of the mouse. It keeps your values in `~/.config/drg/settings.toml` and
+applies them each time the mouse wakes up. While they apply, the profile stored in the mouse is off,
+including any buttons you changed in G HUB.
+
+It needs no other program. Do not use it together with Solaar or Piper: both change the same values.
+Through the receiver of the Superlight 2 (`046d:c54d`) it needs a kernel that supports it; with an older
+one, use the cable.
 
 ## Shortcuts
 
