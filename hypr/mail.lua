@@ -46,4 +46,18 @@ function mail.close()
   end
 end
 
+-- With a new look, which it only reads when it starts. Only if nobody is using it: all its
+-- windows are the main ones and out of sight.
+function mail.again()
+  local w = windows()
+  for _, o in ipairs(hl.get_windows()) do
+    local ours = o.class == "org.mozilla.Thunderbird"
+    if ours and not (main(o) and o.workspace and o.workspace.name == HIDDEN) then return end
+  end
+  if #w == 0 then return end
+  for _, o in ipairs(w) do hl.dispatch(d.window.close({ window = o })) end
+  -- If it does not want to quit, it stays as it is.
+  hl.exec_cmd("for _ in $(seq 60); do pgrep -u $(id -u) -x 'thunderbird(-bin)?' >/dev/null || exec thunderbird; sleep 0.5; done", { workspace = HIDDEN .. " silent" })
+end
+
 return mail

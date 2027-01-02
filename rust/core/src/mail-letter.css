@@ -1,0 +1,24 @@
+/* The text of the letters. Those with a design of their own take it only while Thunderbird
+   adapts them to the dark; with that turned off, they are as they were sent. */
+@-moz-document url-prefix("imap"), url-prefix("mailbox"), url-prefix("ews"), url-prefix("graph"), url-prefix("file"), url-prefix("news") {
+  @media screen {
+    :root { scrollbar-color: var(--drg-line) transparent; }
+    body { margin: 8px 24px 24px !important; font-family: var(--drg-font); }
+    .moz-text-plain, .moz-text-plain pre, .moz-text-flowed { font-family: var(--drg-font) !important; font-size: 15px !important; line-height: 1.6; }
+    .moz-text-plain pre { white-space: pre-wrap; }
+    :root:not(:has(.moz-text-html)), :root:not(:has(.moz-text-html)) body { background-color: var(--drg-window) !important; color: var(--drg-text); }
+    :root:not(:has(.moz-text-html)) a { color: var(--drg-accent); }
+    :root:not(:has(.moz-text-html)) blockquote[type="cite"] { border-color: var(--drg-line) !important; color: var(--drg-muted) !important; }
+  }
+  @media screen and -moz-pref("mail.dark-reader.enabled") {
+    :root, body { background-color: var(--drg-window) !important; color: var(--drg-text); }
+    a { color: var(--drg-accent); }
+  }
+}
+/* The editor only looks like this: none of it goes in what is sent. */
+@-moz-document url-prefix("about:blank") {
+  @media screen {
+    :root, body { background-color: var(--drg-window) !important; }
+    body { color: var(--drg-text); caret-color: var(--drg-accent); }
+  }
+}

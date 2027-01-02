@@ -34,6 +34,7 @@ jobs:
       - run: for f in hypr/*.lua hypr/hosts/*.lua; do luac5.4 -p "$f"; done
       - run: lua5.4 tests/shortcuts.lua
       - run: lua5.4 tests/switcher.lua
+      - run: lua5.4 tests/mail.lua
       - run: ./tests/installer.sh
       # Ubuntu keeps modprobe elsewhere.
       - run: sudo ln -sf /usr/sbin/modprobe /usr/bin/modprobe

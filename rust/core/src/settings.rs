@@ -145,6 +145,8 @@ pub struct Prefs {
     pub shortcuts: BTreeMap<String, String>,
     /// Installs critical security updates on its own.
     pub security_updates: bool,
+    /// Thunderbird takes the look of the theme.
+    pub mail_style: bool,
     /// Tells once a day about the rest.
     pub update_notices: bool,
     pub place: Option<Place>,
@@ -185,6 +187,7 @@ impl Default for Prefs {
             gestures: BTreeMap::new(),
             shortcuts: BTreeMap::new(),
             security_updates: true,
+            mail_style: true,
             update_notices: true,
             place: None,
             screens: BTreeMap::new(),

@@ -768,6 +768,7 @@ fn themes(i: &Shell) -> Piece<'_> {
         line(i, t("Theme on boot"), on_boot(a.boot_theme, "boot_theme")),
         (a.boot_theme == OnBoot::Random).then(|| options(i, t("Themes that take turns"), i.themes.iter().map(|t| (tr(&t.title).to_owned(), a.rotates(t), Message::Save(Setting::Rotation(t.id.clone(), !a.rotates(t))))).collect())),
         line(i, t("Wallpaper on boot"), on_boot(a.boot_wallpaper, "boot_wallpaper")),
+        switch(i, t("Thunderbird like the theme"), a.mail_style, Message::Save(Setting::Flag("mail_style", !a.mail_style))),
     ]
     .spacing(14)
     .into()

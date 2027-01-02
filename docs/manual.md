@@ -285,6 +285,22 @@ Thunderbird's calendars appear in the calendar of the bar, with a notice before 
 them. Online calendars need "Offline Support" ticked in their properties; drg ticks it for new ones the next
 time Thunderbird starts. The events are as recent as the last time Thunderbird was open.
 
+![Thunderbird with the folders as icons, and open over the list](../art/screenshots/thunderbird-folders.jpg)
+
+**Look.** Thunderbird takes the colors, corners and fonts of the theme, with only the list and the message in
+view. The folders are a column of icons that opens over the list with the pointer or the keyboard. Letters with
+a design of their own are adapted to the dark by Thunderbird; its button, which appears with the pointer over
+the header, shows them as they were sent. What you send does not change.
+
+Thunderbird reads its look only when it starts. When you change the theme, drg reopens it if it is hidden in the
+bar; if it is in view or you are writing, it changes the next time you open it. With a theme made from the
+wallpaper it always waits for the next time.
+
+Settings, Themes, "Thunderbird like the theme", or `drg mail-style off`, gives Thunderbird its own look back.
+drg writes `userChrome.css` and `userContent.css` in each profile, and leaves alone those you made yourself.
+Mozilla does not promise that these files keep working, so a new version of Thunderbird can leave something out
+of place until drg is updated.
+
 ## Weather
 
 From [Open-Meteo](https://open-meteo.com), which receives only the coordinates of the city. Finding the city
@@ -360,9 +376,12 @@ it. If you open the AppImage from a terminal, set the variable yourself.
 
 `drg update` updates the system, the applications and drg, in that terminal. Settings, Updates, opens it too.
 
-**Daily check.** [`system/updates.sh`](../system/updates.sh) looks for updates once a day. Settings,
-in the bar, and its Updates section show how many are waiting, without counting drg itself. Fixes that Arch rates high or critical are installed on their own, unless they need the kernel, the
-drivers or a package that would break another. Arch does not support partial updates, so a full `drg update`
+![Settings, Updates, with seven waiting](../art/screenshots/updates.jpg)
+
+**Daily check.** [`system/updates.sh`](../system/updates.sh) looks for updates once a day. The cog of the bar
+and the Updates section show how many are waiting, without counting drg itself. Fixes that Arch rates high or
+critical are installed on their own, unless they need the kernel, the drivers or a package that would break
+another. Arch does not support partial updates, so a full `drg update`
 is still the better choice. Arch's [security tracker](https://security.archlinux.org) is kept by hand and
 misses many recent problems. The automatic fixes and the daily notice can be turned off in Settings, Updates.
 
@@ -494,6 +513,7 @@ vulnerabilities once a week:
 tests/installer.sh
 lua5.4 tests/shortcuts.lua
 lua5.4 tests/switcher.lua
+lua5.4 tests/mail.lua
 ```
 
 These two are run by hand, from the root of the repo:

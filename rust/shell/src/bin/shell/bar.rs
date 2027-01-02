@@ -167,7 +167,7 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
 /// The cog, with how many updates are waiting, if there are any.
 fn gear(i: &Shell) -> Piece<'_> {
     let (e, c) = (&i.e, &i.e.theme.colors);
-    let cog: Piece<'_> = icon(ico::GEAR, 19.0, color(c.text)).into();
+    let cog: Piece<'_> = icon(ico::GEAR, 19.0, color(c.text));
     let inner: Piece<'_> = match i.updates.pending.len() {
         0 => cog,
         // Over its corner, so that it still is a cog.

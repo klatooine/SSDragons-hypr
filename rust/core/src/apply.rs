@@ -12,7 +12,7 @@ use std::{
 use crate::{
     Failure, Res,
     settings::Prefs,
-    equalizer, game, generate, gtk, i18n, night, palette,
+    equalizer, game, generate, gtk, i18n, mail, night, palette,
     paths::Paths,
     theme::{self, Theme},
     wallpapers,
@@ -60,9 +60,18 @@ pub fn apply(paths: &Paths) -> Res<()> {
     if let Err(e) = gtk::apply(paths, &t, &a) {
         eprintln!("{e}");
     }
+    let new_mail = mail::put(a.mail_style.then_some(&t)).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        false
+    });
     // Whatever is open is told; whatever is not will read it when it starts.
     if env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
         run_quiet("hyprctl", &["-q", "reload"]);
+        // Out of sight, it opens again with the new look. Not with the theme that changes with
+        // each picture, which would do it every half an hour.
+        if new_mail && !t.from_wallpaper {
+            run_quiet("hyprctl", &["dispatch", "require('mail').again"]);
+        }
     }
     night::put(night::now(paths, &a));
     if let Err(e) = equalizer::put(paths, &a) {

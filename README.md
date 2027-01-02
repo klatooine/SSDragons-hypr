@@ -25,8 +25,8 @@ screen and animated wallpapers are written in Rust, on iced and wgpu. It does no
 | **Supersonic Dragons**: 16-band equalizer | **Ember**: notifications |
 | ![Overview of all the workspaces](art/screenshots/workspaces.jpg) | ![Lock screen in Neon Tokyo](art/screenshots/lock.jpg) |
 | Workspace overview | Lock screen |
-| ![Alt + Tab with a picture of each window](art/screenshots/alt-tab.jpg) | |
-| `Alt + Tab` | |
+| ![Alt + Tab with a picture of each window](art/screenshots/alt-tab.jpg) | ![Thunderbird in the Supersonic Dragons theme](art/screenshots/thunderbird.jpg) |
+| `Alt + Tab` | Thunderbird, drawn like the theme |
 
 The screenshots come from a test session, with made-up networks, mail and events.
 
@@ -110,6 +110,7 @@ the rest is in one that is easier to read.
 | Bar, panels, lock screen, login screen | colors, font, shape of the meters and workspace buttons |
 | kitty | the 16 colors, font and transparency |
 | Thunar and other GTK programs | colors, corners and font; open GTK 4 programs change when reopened |
+| Thunderbird | [layout](docs/manual.md#mail-and-calendars), colors, corners and fonts; changes when reopened |
 | Papirus icons | color of the folders |
 
 To make one, copy a folder of [`themes`](themes) to `~/.local/share/drg/themes/<name>`, edit it and run
