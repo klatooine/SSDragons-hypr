@@ -89,7 +89,7 @@ APPS=(
   "qidi|on|QIDI Studio, 3D printing"
   "steam|on|Steam"
   "gaming|on|CachyOS gaming packages: Proton, Lutris, Heroic..."
-  "ssct|on|ssct, SteelSeries headsets"
+  "headsetcontrol|off|HeadsetControl, for the wireless headsets that drg does not know by itself"
   "lcd|off|th-linux-lcd, the Thermaltake screen"
   "vlc|off|VLC, video"
   "papers|off|Papers, PDF reader"
@@ -623,6 +623,8 @@ services() {
   try "$(t "Network folders")" network_folders
   webcam
   try "$(t "Devices")" devices
+  # The bar does its job now, with the same settings. The program stays.
+  if systemctl --user is-enabled --quiet ssct.service 2>/dev/null; then try ssct run systemctl --user disable --now ssct.service; fi
   wifi_sleep
   fast_wake
 }
@@ -663,8 +665,8 @@ webcam() {
   fi
 }
 
-# So that the DPI and the polling rate of a mouse can be chosen without being root. Only those
-# of the mice that are in the devices folder.
+# So that the mice and the headsets that are in the devices folder can be talked to without being
+# root, and no other.
 devices() {
   local rules
   rules="$(mktemp)"
@@ -1101,7 +1103,7 @@ app_packages() {
     docker) echo docker docker-compose docker-buildx ;;
     # Not Avahi and its names: other programs use them too.
     printers) echo cups system-config-printer cups-pk-helper ipp-usb gutenprint foomatic-db-gutenprint-ppds ;;
-    bitwarden | discord | loupe | papers | steam | vlc) echo "$1" ;;
+    bitwarden | discord | headsetcontrol | loupe | papers | steam | vlc) echo "$1" ;;
   esac
 }
 
@@ -1120,7 +1122,6 @@ app_installed() {
   local package data="${XDG_DATA_HOME:-$HOME/.local/share}/drg"
   case "$1" in
     qidi) [[ -e "$data/qidi/QIDIStudio.AppImage" ]] ;;
-    ssct) [[ -d "$data/src/ssct" ]] ;;
     lcd) [[ -d "$data/src/th-linux-lcd" ]] ;;
     ublock) has_extension "$UBLOCK_ID" ;;
     firewall) firewall_on ;;
@@ -1140,12 +1141,11 @@ remove_app() {
       run rm -f "$data/applications/qidi-studio.desktop" "$data/icons/hicolor/scalable/apps/qidi-studio.svg"
       return
       ;;
-    ssct | lcd)
-      app="$data/drg/src/ssct"
-      [[ "$1" == ssct ]] || app="$data/drg/src/th-linux-lcd"
+    lcd)
+      app="$data/drg/src/th-linux-lcd"
       # Only if it knows how to.
       grep -q -- --uninstall "$app/install.sh" || return 1
-      if [[ "$1" == ssct ]]; then run bash "$app/install.sh" --yes --uninstall; else run bash "$app/install.sh" --uninstall; fi || return 1
+      run bash "$app/install.sh" --uninstall || return 1
       run rm -rf "$app"
       return
       ;;
@@ -1206,7 +1206,7 @@ apps() {
       netbird) optional NetBird netbird ;;
       autofirma) optional AutoFirma autofirma ;;
       qidi) optional "QIDI Studio" qidi ;;
-      ssct) optional ssct own_app ssct --yes ;;
+      headsetcontrol) optional HeadsetControl repo_app headsetcontrol ;;
       # It asks its own questions.
       lcd) try th-linux-lcd own_app th-linux-lcd ;;
     esac

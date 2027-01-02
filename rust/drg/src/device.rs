@@ -5,7 +5,9 @@ use std::{env, fs, path::Path, process::{Command, Stdio}};
 use drg_core::{
     Failure, Res,
     apply::{run_quiet, tell},
-    devices, mouse,
+    devices::{self, Id},
+    headset::{self, Config},
+    mouse,
     paths::{Paths, write_file},
 };
 
@@ -20,16 +22,19 @@ pub fn run(paths: &Paths, args: &[&str]) -> Res<()> {
         ["try", file] => try_it(paths, Path::new(file))?,
         ["forget", name] => {
             let name = Path::new(name).file_stem().unwrap_or_default().to_string_lossy().into_owned();
-            let file = devices::private(paths, "mice").join(format!("{name}.toml"));
+            let file = KINDS.map(|k| devices::private(paths, k).join(format!("{name}.toml"))).into_iter().find(|f| f.exists());
+            let file = file.ok_or_else(|| Failure(format!("\"{name}\" is not one of those being tried.")))?;
             fs::remove_file(&file).map_err(|e| Failure(format!("{}: {e}", file.display())))?;
             let _ = tell("shell", "reload");
         }
         // For the installer.
         ["rules"] => {
-            let (all, wrong) = mouse::models(&Paths { data: "/nonexistent".into(), ..paths.clone() });
-            for e in wrong {
+            let paths = Paths { data: "/nonexistent".into(), ..paths.clone() };
+            let ((mice, wrong), (headsets, wrong_too)) = (mouse::models(&paths), headset::models(&paths));
+            for e in wrong.into_iter().chain(wrong_too) {
                 eprintln!("{e}");
             }
+            let all: Vec<Device> = mice.into_iter().map(Device::Mouse).chain(headsets.into_iter().map(Device::Headset)).collect();
             print!("{}", rules(&all));
         }
         // What the two above do as root.
@@ -40,16 +45,50 @@ pub fn run(paths: &Paths, args: &[&str]) -> Res<()> {
     Ok(())
 }
 
-fn rules(all: &[mouse::Model]) -> String {
-    devices::rules(&all.iter().map(|m| (m.name.as_str(), m.ids().collect())).collect::<Vec<_>>())
+const KINDS: [&str; 2] = ["mice", "headsets"];
+
+enum Device {
+    Mouse(mouse::Model),
+    Headset(headset::Model),
+}
+
+impl Device {
+    /// Its name, that of its file and its numbers.
+    fn about(&self) -> (&str, &str, Vec<Id>) {
+        match self {
+            Self::Mouse(m) => (&m.name, &m.id, m.ids().collect()),
+            Self::Headset(h) => (&h.name, &h.id, h.ids.clone()),
+        }
+    }
+
+    fn kind(&self) -> &'static str {
+        match self {
+            Self::Mouse(_) => KINDS[0],
+            Self::Headset(_) => KINDS[1],
+        }
+    }
+}
+
+fn rules(all: &[Device]) -> String {
+    devices::rules(&all.iter().map(|d| d.about()).map(|(name, _, ids)| (name, ids)).collect::<Vec<_>>())
 }
 
 fn list(paths: &Paths) {
-    let (all, wrong) = mouse::models(paths);
+    let line = |here: bool, id: &str, name: &str, ids: Vec<Id>, tested: bool| {
+        let ids: Vec<String> = ids.iter().map(ToString::to_string).collect();
+        println!("{} {id:<26} {name:<30} {}{}", if here { "*" } else { " " }, ids.join(", "), if tested { "" } else { "  not tried with a real one yet" });
+    };
+    let (mice, mut wrong) = mouse::models(paths);
     let here = mouse::look(paths).map(|(m, _)| m.id);
-    for m in all {
-        let ids: Vec<String> = m.ids().map(|i| i.to_string()).collect();
-        println!("{} {:<22} {:<32} {}{}", if here.as_ref() == Some(&m.id) { "*" } else { " " }, m.id, m.name, ids.join(", "), if m.tested { "" } else { "  not tried with a real one yet" });
+    for m in mice {
+        line(here.as_ref() == Some(&m.id), &m.id, &m.name, m.ids().collect(), m.tested);
+    }
+    let (headsets, more) = headset::models(paths);
+    wrong.extend(more);
+    let plugged = headset::plugged();
+    for h in headsets {
+        let here = h.ids.iter().any(|i| plugged.iter().any(|p| p.ends_with(&i.to_string())));
+        line(here, &h.id, &h.name, h.ids, h.tested);
     }
     for e in wrong {
         eprintln!("{e}");
@@ -111,25 +150,32 @@ fn report(paths: &Paths) -> Res<()> {
     Err(Failure(last.filter(|l| !l.is_empty()).unwrap_or_else(|| "None of them is a mouse.".into())))
 }
 
-fn read(file: &Path) -> Res<mouse::Model> {
+fn read(file: &Path) -> Res<Device> {
     let text = fs::read_to_string(file).map_err(|e| Failure(format!("{}: {e}", file.display())))?;
-    mouse::Model::parse(&file.file_stem().unwrap_or_default().to_string_lossy(), &text)
+    let id = file.file_stem().unwrap_or_default().to_string_lossy();
+    match mouse::Model::parse(&id, &text) {
+        Ok(m) => Ok(Device::Mouse(m)),
+        // What is wrong with it, as what it looks like.
+        Err(as_mouse) => headset::Model::parse(&id, &text).map(Device::Headset).map_err(|e| if text.lines().any(|l| l.starts_with("ids")) { e } else { as_mouse }),
+    }
 }
 
 fn try_it(paths: &Paths, file: &Path) -> Res<()> {
-    let model = read(file)?;
-    let to = devices::private(paths, "mice").join(format!("{}.toml", model.id));
+    let device = read(file)?;
+    let (name, id, _) = device.about();
+    let to = devices::private(paths, device.kind()).join(format!("{id}.toml"));
     let text = fs::read_to_string(file).map_err(|e| Failure(e.to_string()))?;
     if fs::canonicalize(file).ok() != fs::canonicalize(&to).ok() || !to.exists() {
         write_file(&to, &text)?;
     }
     let full = fs::canonicalize(&to).map_err(|e| Failure(e.to_string()))?;
-    println!("It needs your password to let this computer talk to the {}, until it restarts.", model.name);
+    println!("It needs your password to let this computer talk to the {name}, until it restarts.");
     if !as_root(&["allow", &full.to_string_lossy()])?.status().is_ok_and(|s| s.success()) {
         return Err("There is no permission for it.".into());
     }
     let _ = tell("shell", "reload");
-    println!("Done. \"drg mouse\" says how it is, and \"drg device forget {}\" stops using that file.", model.id);
+    let what = if device.kind() == KINDS[0] { "drg mouse" } else { "drg headset" };
+    println!("Done. \"{what}\" says how it is, and \"drg device forget {id}\" stops using that file.");
     Ok(())
 }
 
@@ -139,4 +185,46 @@ fn allow(file: &Path) -> Res<()> {
     run_quiet("udevadm", &["control", "--reload"]);
     run_quiet("udevadm", &["trigger", "--action=change", "--subsystem-match=hidraw", "--settle"]);
     Ok(())
+}
+
+/// `drg headset`: the settings are those of ssct, and the bar takes care of the rest.
+pub fn headset(paths: &Paths, args: &[&str]) -> Res<()> {
+    let change = |how: &dyn Fn(&mut Config)| Config::change(paths, how).map(|_| ());
+    match args {
+        [] => {
+            let none = "There is no headset here that drg knows. Those that it knows: \"drg device\".";
+            let mut link = headset::open(&headset::models(paths).0).ok_or(none)??;
+            let s = link.look()?;
+            println!("{}{}", s.name, if link.is_program() { ", through HeadsetControl" } else { "" });
+            match s.battery {
+                Some(b) => println!("{b}%{}", if s.charging { ", charging" } else { "" }),
+                None => println!("{}", if s.on { "on" } else { "off" }),
+            }
+            if let Some(d) = s.dial {
+                println!("ChatMix: {d} of 128");
+            }
+            return Ok(());
+        }
+        ["voice", how] => {
+            let level = match *how {
+                "off" => 0,
+                "low" => 48,
+                "medium" => 80,
+                "high" => 128,
+                _ => return Err("It is off, low, medium or high.".into()),
+            };
+            change(&|c| c.sidetone = Some(level))?;
+        }
+        ["off-after", n] => {
+            let n = n.parse().ok().filter(|n| *n <= 90).ok_or("It goes from 0, never, to 90 minutes.")?;
+            change(&|c| c.inactive_minutes = Some(n))?;
+        }
+        ["equalizer", which] => {
+            let n = ["flat", "bass", "focus", "smiley"].iter().position(|p| p == which).ok_or("It is flat, bass, focus or smiley.")?;
+            change(&|c| c.eq_preset = Some(n as u8))?;
+        }
+        _ => return Err("It is drg headset, or voice, off-after or equalizer after it.".into()),
+    }
+    // The bar is the one that tells the headset, now and each time that it turns on.
+    tell("shell", "headset-changed").map_err(|_| Failure("Saved, but the bar is not running, and it is the one that tells the headset.".into()))
 }

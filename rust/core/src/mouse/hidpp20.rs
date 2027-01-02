@@ -3,7 +3,8 @@
 
 use std::{fmt::Write, process, thread, time::{Duration, Instant}};
 
-use super::{Answer, Choice, Id, PATIENCE, Problem, Protocol, RATES, Report, Seen, Steps, Wire};
+use super::{Answer, Choice, Id, Problem, Protocol, RATES, Report, Seen, Steps, Wire};
+use crate::hid::PATIENCE;
 
 pub const HIDPP20: Protocol = Protocol {
     name: "hidpp20",

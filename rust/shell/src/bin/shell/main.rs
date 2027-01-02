@@ -49,7 +49,7 @@ use shell::{
     feeds::{self, Workspaces, Pulse, Sound},
     latest::Latest,
     health::{self, Health},
-    mouse,
+    headset, mouse,
     updates::{self, Told, Updates},
 };
 use jiff::{Zoned, civil::Date, tz::TimeZone};
@@ -256,6 +256,7 @@ enum Message {
     Battery(Option<Battery>),
     /// That of a wireless mouse.
     Mouse(Option<Charge>),
+    Headset(Option<headset::Now>),
     Power(Profile),
     Camera(Option<Camera>),
     SwitchCamera(bool),
@@ -360,6 +361,8 @@ struct Shell {
     battery: Option<Option<Battery>>,
     /// The battery of the mouse. `None`: it is off, or there is none.
     mouse: Option<Charge>,
+    /// `None`: none is plugged in.
+    headset: Option<headset::Now>,
     history: History,
     tray: Vec<TrayIcon>,
     photos: HashMap<usize, Handle>,
@@ -449,6 +452,7 @@ fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell
             details: None,
             battery: None,
             mouse: None,
+            headset: None,
             history: History::default(),
             tray: Vec::new(),
             photos: HashMap::new(),
@@ -495,6 +499,7 @@ fn watch(i: &Shell) -> Subscription<Message> {
         Subscription::run(notices::watch).map(Message::Notice),
         Subscription::run(tray::watch).map(Message::Tray),
         Subscription::run(mouse::watch).map(Message::Mouse),
+        Subscription::run(headset::watch).map(Message::Headset),
         Subscription::run(music::watch).map(Message::NowPlaying),
         Subscription::run(feeds::from_agenda).map(Message::Agenda),
         Subscription::run(updates::watch).map(Message::Updates),
@@ -1119,6 +1124,7 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
         }
         Message::Battery(b) => i.battery = Some(b),
         Message::Mouse(m) => i.mouse = m,
+        Message::Headset(h) => i.headset = h,
         Message::Power(p) => {
             if let Some(power) = &mut i.pulse.power {
                 power.now = p;
@@ -1203,6 +1209,11 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
             if let Err(e) = reload(i) {
                 eprintln!("{e}");
             }
+        }
+        // Its settings are others: "drg headset" wrote them.
+        Message::Order(o) if o == "headset-changed" => {
+            headset::changed();
+            return settings::look_for(i, Section::Headset);
         }
         Message::Order(o) if o.starts_with("launch ") => {
             let file = &o["launch ".len()..];

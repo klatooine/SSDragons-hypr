@@ -1,5 +1,7 @@
 # Adding a device
 
+The first part is about mice. For a headset, see [a headset](#a-headset).
+
 drg changes the DPI and the polling rate of the mice that have a file in [`mice`](mice). Each file is one
 mouse, and adding yours takes no programming.
 
@@ -60,7 +62,7 @@ tested = false             # true when somebody has tried it with the real one
 - `dpi = "100-12000/50"`, from, to and the step, is only for a mouse that does not say which ones it has.
   Several ranges go with commas.
 
-When drg is installed or updated, it gives the person at the computer permission to talk to the mice of these
+When drg is installed or updated, it gives the person at the computer permission to talk to the devices of these
 files, and to no other device.
 
 ## Another language
@@ -79,5 +81,30 @@ in [`mouse.rs`](../rust/core/src/mouse.rs):
 
 Then add it to `PROTOCOLS`, and its mice can use `protocol` with that name. Do not copy code from
 OpenRazer, Solaar or libratbag unless its license is compatible with MIT.
+
+## A headset
+
+Each file of [`headsets`](headsets) is one wireless headset. Today drg speaks the language of the SteelSeries
+Arctis Nova 7 family, and a file is for another one that speaks the same.
+
+```toml
+name = "Arctis Nova 7"
+protocol = "nova"        # the language it speaks
+ids = ["1038:2202"]      # its numbers, as lsusb gives them with its receiver plugged in
+battery = "levels"       # "levels", from 0 to 4, or "percent"
+chatmix = true           # it has the wheel between the game and the chat
+sidetone = true          # it can play your own voice
+save = true              # only if it forgets the sidetone when it turns off
+tested = false           # true when somebody has tried it with the real one
+```
+
+`drg device try my-headset.toml` uses it on this computer until it restarts. Then look at `drg headset` with the
+headset on, off and charging, turn the wheel, and try each option in Settings, Devices, Headset. If it all works, put
+the file in `devices/headsets`, with `tested = true`, and open a pull request. `drg device report` is only for mice.
+
+Another language is a file in [`rust/core/src/headset`](../rust/core/src/headset), such as `nova.rs`, with the
+functions of `Protocol` in [`headset.rs`](../rust/core/src/headset.rs). HeadsetControl is GPL: what a headset
+understands can be learnt from it, but its code cannot be copied here. Meanwhile, drg uses HeadsetControl, if it is
+installed, with the headsets that have no file.
 
 Check it all with `cargo test` in the `rust` folder.

@@ -11,6 +11,7 @@ use shell::{
     icons::{self as ico, icon},
     names::{month, weekday},
     feeds::Network,
+    headset,
     power::Profile,
 };
 
@@ -35,6 +36,12 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
         }
         let inner = container(cells).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0);
         container(e.piece(SMALL).hover(color(c.raised)).on_press(m).around(inner)).center_y(BAR_HEIGHT as f32).into()
+    };
+    // That of something wireless, on the way to its page.
+    let level = |drawing: &'static [u8], percent: u8, charging: bool, to: Section| -> Piece<'_> {
+        let col = if percent <= 15 && !charging { warning } else { c.text };
+        let cells = row![icon(drawing, 19.0, color(col)), e.sign(format!("{percent}%"), size, col, false)].push(charging.then(|| icon(ico::BOLT, 15.0, color(col)))).spacing(6).align_y(Center);
+        e.piece(SMALL).hover(color(c.raised)).on_press(Message::Settings(to)).around(container(cells).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0))
     };
 
     let mut slots = row![].align_y(Center);
@@ -96,13 +103,11 @@ fn fitted(i: &Shell, narrow: bool) -> Piece<'_> {
     }
     right = right
         .push(i.game.then(|| button(ico::GAMEPAD, None, Message::Game)))
-        .push(i.pulse.headset.map(|(p, _)| button(ico::HEADPHONES, Some(format!("{p}")), Message::Toggle(Panel::Sound))))
-        .push(i.mouse.map(|m| {
-            let col = if m.percent <= 15 && !m.charging { warning } else { c.text };
-            let cells = row![icon(ico::MOUSE, 19.0, color(col)), e.sign(format!("{}%", m.percent), size, col, false)].push(m.charging.then(|| icon(ico::BOLT, 15.0, color(col)))).spacing(6).align_y(Center);
-            let inner = container(cells).padding([0, 8]).center_y(BAR_HEIGHT as f32 - 10.0);
-            e.piece(SMALL).hover(color(c.raised)).on_press(Message::Settings(Section::Mouse)).around(inner)
-        }))
+        .push(i.headset.as_ref().and_then(|h| match h {
+            headset::Now::Here(s) => s.battery.map(|b| (b, s.charging)),
+            headset::Now::NotAllowed => None,
+        }).map(|(b, charging)| level(ico::HEADPHONES, b, charging, Section::Headset)))
+        .push(i.mouse.map(|m| level(ico::MOUSE, m.percent, m.charging, Section::Mouse)))
         .push(i.recording.as_ref().map(|r| {
             let seconds = (i.time().timestamp().as_second() - r.since).max(0);
             let cells = row![icon(ico::STOP, 19.0, color(warning)), e.sign(format!("{}:{:02}", seconds / 60, seconds % 60), size, warning, true)].spacing(6).align_y(Center);

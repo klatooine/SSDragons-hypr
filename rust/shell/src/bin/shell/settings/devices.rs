@@ -12,7 +12,7 @@ use shell::{
     printers,
 };
 
-use super::{Opt, Section, inset, card, mouse, send, whole};
+use super::{Opt, Section, card, headset, inset, mouse, send, whole};
 use crate::{Message, Piece, Shell, panels::gap};
 
 pub fn look(i: &Shell) -> Task<Message> {
@@ -28,6 +28,9 @@ pub fn view<'a>(i: &Shell) -> Piece<'a> {
         let battery = i.mouse.map(|m| format!("{}%", m.percent));
         let dpi = mouse::now(i, Opt::Dpi).map(|d| format!("{d} DPI"));
         all.push((Section::Mouse, ico::MOUSE, name.to_owned(), battery.into_iter().chain(dpi).collect::<Vec<_>>().join(" · ")));
+    }
+    if let Some(h) = headset::known(i) {
+        all.push((Section::Headset, ico::HEADPHONES, h.name.clone(), headset::summary(h)));
     }
     let code = &i.e.settings.keyboard;
     let layout = s.now.layouts.iter().find(|(k, _)| k == code).map_or_else(|| code.clone(), |(_, name)| name.clone());

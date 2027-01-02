@@ -2,6 +2,7 @@
 
 mod devices;
 mod firewall;
+mod headset;
 pub mod health;
 mod mouse;
 pub mod options;
@@ -140,6 +141,7 @@ pub enum Section {
     Night,
     Saver,
     Devices,
+    Headset,
     Mouse,
     Keyboard,
     Touchpad,
@@ -157,7 +159,7 @@ pub enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 21] = [Self::Themes, Self::Motion, Self::Startup, Self::Screen, Self::Night, Self::Saver, Self::Devices, Self::Mouse, Self::Keyboard, Self::Touchpad, Self::Printers, Self::Apps, Self::Shortcuts, Self::Region, Self::Privacy, Self::Firewall, Self::Certificate, Self::Updates, Self::Health, Self::Backup, Self::Game];
+    const ALL: [Self; 22] = [Self::Themes, Self::Motion, Self::Startup, Self::Screen, Self::Night, Self::Saver, Self::Devices, Self::Headset, Self::Mouse, Self::Keyboard, Self::Touchpad, Self::Printers, Self::Apps, Self::Shortcuts, Self::Region, Self::Privacy, Self::Firewall, Self::Certificate, Self::Updates, Self::Health, Self::Backup, Self::Game];
 
     /// For `drg panel`.
     pub fn of(name: &str) -> Option<Self> {
@@ -169,6 +171,7 @@ impl Section {
             "night" => Self::Night,
             "screensaver" => Self::Saver,
             "devices" => Self::Devices,
+            "headset" => Self::Headset,
             "mouse" => Self::Mouse,
             "keyboard" => Self::Keyboard,
             "touchpad" => Self::Touchpad,
@@ -196,6 +199,7 @@ impl Section {
             Self::Night => t("Night light"),
             Self::Saver => t("Screensaver and lock"),
             Self::Devices => t("All"),
+            Self::Headset => t("Headset"),
             Self::Mouse => t("Mouse"),
             Self::Keyboard => t("Keyboard"),
             Self::Touchpad => t("Touchpad"),
@@ -217,7 +221,7 @@ impl Section {
         match self {
             Self::Themes | Self::Motion | Self::Startup => Group::Look,
             Self::Screen | Self::Night | Self::Saver => Group::Screens,
-            Self::Devices | Self::Mouse | Self::Keyboard | Self::Touchpad | Self::Printers => Group::Devices,
+            Self::Devices | Self::Headset | Self::Mouse | Self::Keyboard | Self::Touchpad | Self::Printers => Group::Devices,
             Self::Apps | Self::Shortcuts => Group::Apps,
             Self::Region => Group::Region,
             Self::Privacy | Self::Firewall | Self::Certificate => Group::Safety,
@@ -225,9 +229,13 @@ impl Section {
         }
     }
 
-    /// Without a touchpad there is nothing to choose about it.
+    /// Without a touchpad or a headset there is nothing to choose about them.
     fn is_here(self, i: &Shell) -> bool {
-        self != Self::Touchpad || i.touchpad
+        match self {
+            Self::Touchpad => i.touchpad,
+            Self::Headset => i.headset.is_some(),
+            _ => true,
+        }
     }
 }
 
@@ -351,6 +359,7 @@ pub struct State {
     /// The one that has just been loaded.
     done: Option<PathBuf>,
     printers: printers::State,
+    headset: headset::State,
     pub mouse: mouse::State,
     /// The printers that were added, by name.
     queues: Vec<String>,
@@ -379,6 +388,7 @@ impl State {
         (self.q, self.nth, self.aim, self.picking) = (String::new(), 0, None, None);
         (self.password, self.file, self.done) = (String::new(), None, None);
         self.printers.closed();
+        self.headset.closed();
         self.mouse.closed();
         self.keys.closed();
         self.firewall.closed();
@@ -440,6 +450,7 @@ pub enum Event {
     File(PathBuf),
     Password(String),
     Printers(printers::Event),
+    Headset(headset::Event),
     Mouse(mouse::Event),
     Queues(Vec<String>),
     Shortcuts(shortcuts::Event),
@@ -478,8 +489,8 @@ pub fn load(i: &Shell) -> Task<Message> {
             camera_waits: camera::waits_for_driver(),
         })
     };
-    // The search needs to know if there is a mouse with options of its own.
-    Task::batch([Task::perform(job(look), |l| l.map_or(Message::Nothing, |l| send(Event::Loaded(l)))), mouse::look(i)])
+    // The search needs to know the options that the mouse and the headset have.
+    Task::batch([Task::perform(job(look), |l| l.map_or(Message::Nothing, |l| send(Event::Loaded(l)))), mouse::look(i), headset::look(i)])
 }
 
 /// Once Hyprland has had time to change it.
@@ -730,6 +741,7 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
             return operation::focus("password");
         }
         Event::Shortcuts(e) => return shortcuts::update(i, e),
+        Event::Headset(e) => return headset::update(i, e),
         Event::Mouse(e) => return mouse::update(i, e),
         Event::Queues(all) => s.queues = all,
         Event::Printers(e) => return printers::update(&mut s.printers, e),
@@ -772,6 +784,7 @@ pub fn look_for(i: &Shell, section: Section) -> Task<Message> {
         Section::Startup => startup::look(&i.paths),
         Section::Firewall => firewall::look(),
         Section::Devices => devices::look(i),
+        Section::Headset => headset::look(i),
         Section::Mouse => mouse::look(i),
         Section::Apps => webapps::look(),
         Section::Health => health::look(),
@@ -895,6 +908,7 @@ fn page(i: &Shell) -> Piece<'_> {
         Section::Night => night_light(i),
         Section::Saver => saver(i),
         Section::Devices => devices::view(i),
+        Section::Headset => headset::view(i),
         Section::Mouse => mouse::view(i),
         Section::Keyboard => keyboard(i),
         Section::Touchpad => touchpad(i),

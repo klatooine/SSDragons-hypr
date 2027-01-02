@@ -1,0 +1,7 @@
+name = "Arctis Nova 7X Gen 2"
+protocol = "nova"
+ids = ["1038:2258", "1038:229e", "1038:22ad", "1038:22a5"]
+battery = "percent"
+chatmix = true
+sidetone = true
+tested = false

@@ -1,0 +1,7 @@
+name = "Arctis Nova 7 Diablo IV"
+protocol = "nova"
+ids = ["1038:22a9"]
+battery = "percent"
+chatmix = true
+sidetone = true
+tested = false

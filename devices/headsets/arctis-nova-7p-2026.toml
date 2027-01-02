@@ -1,0 +1,5 @@
+name = "Arctis Nova 7P"
+protocol = "nova"
+ids = ["1038:22a7", "1038:2298"]
+battery = "percent"
+tested = false

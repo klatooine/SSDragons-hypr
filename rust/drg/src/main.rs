@@ -14,7 +14,7 @@ use std::{
 use drg_core::{
     Failure, Res,
     apply::{apply, load, run_quiet, tell},
-    boot, bootimage::{self, Failed}, calc, camera, capture, equalizer::Equalizer, gallery, game, hello, i18n, mouse, night,
+    boot, bootimage::{self, Failed}, calc, camera, capture, equalizer::Equalizer, gallery, game, headset, hello, i18n, mouse, night,
     mouse::Choice,
     paths::{self, Paths},
     settings::{self, Prefs},
@@ -58,6 +58,12 @@ Look
   drg mouse game <dpi> <hertz>|off
                                   others while game mode is on
   drg mouse default               leaves it as the profile kept in the mouse says
+  drg headset                     how it is, if drg knows it or HeadsetControl is installed
+  drg headset voice off|low|medium|high
+                                  hearing your own voice
+  drg headset off-after <minutes> 0 is never
+  drg headset equalizer flat|bass|focus|smiley
+                                  the one that is inside the headset
   drg gesture                     what each swipe on the touchpad does
   drg gesture <which> <what>      changes it: drg gesture three_up apps
   drg shortcut                    the shortcuts that can be changed
@@ -87,7 +93,7 @@ Other
                                   themes, monitors, mouse or updates
   drg system                      processor, graphics, memory, disk and watts
   drg calc <sum>
-  drg device                      the mice whose DPI drg can change, and which ones are here
+  drg device                      the mice and headsets that drg knows, and which ones are here
   drg device report               writes the file of one that is missing. It only asks the mouse
   drg device try|forget <file>    uses that file on this computer, until it restarts
   drg app                         the web pages that are applications
@@ -174,7 +180,7 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
             for t in &themes {
                 println!("{:<12} {} wallpapers", t.id, wallpapers::of(t).len());
             }
-            let failures: Vec<Failure> = failures.into_iter().chain(mouse::models(paths).1).collect();
+            let failures: Vec<Failure> = failures.into_iter().chain(mouse::models(paths).1).chain(headset::models(paths).1).collect();
             if !failures.is_empty() {
                 let list: Vec<String> = failures.iter().map(ToString::to_string).collect();
                 return Err(Failure(list.join("\n")));
@@ -346,6 +352,7 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
         ["mouse", "speed", n] => set("mouse_speed", n.parse::<u8>().ok().filter(|n| *n <= 100).map(i64::from).ok_or("The speed goes from 0 to 100.")?.into())?,
         ["mouse", "acceleration", on @ ("on" | "off")] => set("mouse_acceleration", (*on == "on").into())?,
         ["mouse", "left-handed", on @ ("on" | "off")] => set("left_handed", (*on == "on").into())?,
+        ["headset", rest @ ..] => device::headset(paths, rest)?,
         ["gesture"] => {
             for (name, job) in Prefs::load(paths)?.gestures() {
                 println!("{name:<12} {job}");

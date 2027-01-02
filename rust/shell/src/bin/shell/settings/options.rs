@@ -9,7 +9,7 @@ use drg_core::{
 };
 use shell::apps::plain_text;
 
-use super::{Section, mouse, send};
+use super::{Section, headset, headset::Flag, mouse, send};
 use crate::{Message, Setting, Shell};
 
 /// As many as are seen at once.
@@ -65,6 +65,14 @@ options! {
     Screensaver = Saver, N_("Screensaver"), "idle minutes inactive salvapantallas inactivo minutos";
     LockAfter = Saver, N_("Lock, after the screensaver"), "password idle bloquear bloqueo contrasena inactivo";
     Devices = Devices, N_("What is plugged in"), "devices hardware peripherals dispositivos aparatos conectado";
+    HeadsetSwitch = Headset, N_("The sound goes to the headset when it turns on"), "output autoswitch headphones salida sonido auriculares cascos";
+    HeadsetBack = Headset, N_("And goes back when it turns off"), "output speakers headphones salida sonido altavoces auriculares cascos";
+    ChatMix = Headset, N_("ChatMix"), "chat game balance wheel dial steelseries rueda mezcla juego auriculares cascos";
+    ChatMixInvert = Headset, N_("Turn the wheel the other way"), "chatmix dial invert invertir rueda auriculares cascos";
+    ChatApps = Headset, N_("Programs that count as chat, with commas"), "chatmix discord teamspeak mumble aplicaciones programas";
+    Voice = Headset, N_("Hear your own voice"), "sidetone microphone retorno voz microfono auriculares cascos";
+    Idle = Headset, N_("Turn off when nobody uses it"), "headset idle auto power battery inactivo apagar apagado auriculares cascos bateria";
+    HeadsetPreset = Headset, N_("Equalizer of the headset"), "steelseries arctis preset bass treble ecualizador graves agudos auriculares cascos";
     Dpi = Mouse, N_("Sensitivity (DPI)"), "cpi logitech superlight sensibilidad raton";
     SavedDpi = Mouse, N_("Saved values"), "dpi presets guardados raton sensibilidad";
     PollingRate = Mouse, N_("Polling rate (Hz)"), "hertz report mouse hercios sondeo raton tasa";
@@ -133,6 +141,10 @@ impl Opt {
             Self::Rotation => a.boot_theme == drg_core::settings::OnBoot::Random,
             Self::Webcam => i.camera.is_some(),
             Self::Dpi | Self::SavedDpi | Self::PollingRate | Self::GameMouse | Self::MouseProfile => i.set.mouse.answers(),
+            Self::ChatMix | Self::ChatMixInvert | Self::ChatApps => headset::known(i).is_some_and(|h| h.dial.is_some() || !h.on),
+            Self::Voice => headset::known(i).is_some_and(|h| h.sidetone),
+            Self::Idle => headset::known(i).is_some_and(|h| h.off_after),
+            Self::HeadsetPreset => headset::known(i).is_some_and(|h| !h.presets.is_empty()),
             Self::GameDpi | Self::GameRate => mouse::now(i, self).is_some(),
             _ => self.section().is_here(i),
         }
@@ -149,6 +161,10 @@ impl Opt {
             Self::Acceleration => flag("mouse_acceleration", a.mouse_acceleration),
             Self::LeftHanded => flag("left_handed", a.left_handed),
             Self::GameMouse => mouse::in_games(i),
+            Self::HeadsetSwitch => headset::flag(i, Flag::Switch),
+            Self::HeadsetBack => headset::flag(i, Flag::Back),
+            Self::ChatMix => headset::flag(i, Flag::Mix),
+            Self::ChatMixInvert => headset::flag(i, Flag::Invert),
             Self::SwapKeys => flag("swap_mac_keys", a.swap_mac_keys),
             Self::Security => flag("security_updates", a.security_updates),
             Self::Notices => flag("update_notices", a.update_notices),

@@ -175,6 +175,7 @@ check "nor anything the first time" test "$(unticked - "steam" yes "")" = "/11"
 check "and there is no question then" no test -s "$work/asked"
 check "goes on with what was left halfway" test "$(unticked "steam" steam yes vlc)" = "vlc/0"
 check "without questions it takes nothing by itself" test "$(YES=1 REMOVE="" OLD_APPS="vlc" CHOSEN_APPS=""; have_package() { :; }; ask_remove; echo "$REMOVE")" = ""
+check "ssct, which drg does not offer any more, stays" test "$(OLD_APPS="ssct" CHOSEN_APPS=""; have_package() { return 1; }; ask_remove >/dev/null; echo "$REMOVE")" = ""
 : >"$CALLS"
 (
   have_package() { in_list "$1" "steam cachyos-gaming-meta mpv vim"; }

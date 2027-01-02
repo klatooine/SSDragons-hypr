@@ -6,32 +6,20 @@
 
 mod hidpp20;
 
-use std::{
-    fmt, fs,
-    fs::{File, OpenOptions},
-    io::{ErrorKind, Read, Write},
-    os::unix::fs::OpenOptionsExt,
-    path::{Path, PathBuf},
-    sync::{Mutex, PoisonError},
-    time::{Duration, Instant},
-};
+use std::path::{Path, PathBuf};
 
-use rustix::{
-    event::{PollFd, PollFlags, Timespec, poll},
-    fs::OFlags,
-};
 use serde::Deserialize;
 
+pub use crate::hid::Problem;
 use crate::{
     Failure, Res,
     devices::{self, Id},
+    hid::{Answer, Wire, numbers, open},
     paths::Paths,
     settings::Prefs,
     system::{children, integer, text},
 };
 
-/// How long a mouse has to answer. Awake, it takes one or two milliseconds.
-const PATIENCE: Duration = Duration::from_millis(400);
 /// The polling rates there are, in hertz.
 pub const RATES: [u16; 7] = [125, 250, 500, 1000, 2000, 4000, 8000];
 /// The DPI that the settings accept. Each mouse says which ones it has.
@@ -172,92 +160,19 @@ struct Mouse<'a> {
     node: PathBuf,
 }
 
-/// The numbers of what is behind a `hidraw`, and its descriptor.
-fn hidraw(d: &Path) -> Option<(Id, Vec<u8>)> {
-    let about = text(&d.join("device/uevent"))?;
-    // `HID_ID=0003:0000046D:000040A9`
-    let mut id = about.lines().find_map(|l| l.strip_prefix("HID_ID="))?.split(':').skip(1).map(|n| u32::from_str_radix(n, 16).ok().and_then(|n| u16::try_from(n).ok()));
-    let id = Id { maker: id.next()??, product: id.next()?? };
-    Some((id, fs::read(d.join("device/report_descriptor")).ok()?))
-}
-
 fn find(models: &[Model]) -> Vec<Mouse<'_>> {
     find_at(Path::new("/"), models)
 }
 
 fn find_at<'a>(root: &Path, models: &'a [Model]) -> Vec<Mouse<'a>> {
     let mut all: Vec<Mouse<'_>> = children(&root.join("sys/class/hidraw")).iter().filter_map(|d| {
-        let (id, descriptor) = hidraw(d)?;
+        let (id, descriptor) = numbers(d)?;
         let model = models.iter().find(|m| m.ids().any(|i| i == id))?;
         (model.protocol()?.speaks)(&descriptor).then(|| Mouse { model, wireless: model.wireless == Some(id), node: root.join("dev").join(d.file_name().unwrap_or_default()) })
     }).collect();
     // With the cable in, the receiver goes on saying that it is there, but it does not answer.
     all.sort_by_key(|m| m.wireless);
     all
-}
-
-// ── Talking to them ──
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Problem {
-    /// Asleep, off or too far.
-    Away,
-    /// Without the rule of udev, only root can talk to it.
-    NotAllowed,
-    /// It says no, or something that makes no sense.
-    Refused,
-}
-
-impl fmt::Display for Problem {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Away => "The mouse does not answer. Move it, so that it wakes up, and try again.",
-            Self::NotAllowed => "There is no permission to talk to the mouse. \"drg update\" gives it.",
-            Self::Refused => "The mouse did not accept it.",
-        })
-    }
-}
-
-impl From<Problem> for Failure {
-    fn from(p: Problem) -> Self {
-        Self(p.to_string())
-    }
-}
-
-type Answer<T> = Result<T, Problem>;
-
-/// What carries the messages: the mouse or, in the tests, one made up.
-pub trait Wire {
-    fn send(&mut self, message: &[u8]) -> Answer<()>;
-    /// The next message, whatever it is, and how much there is of it.
-    fn next(&mut self, message: &mut [u8; 64], until: Instant) -> Answer<usize>;
-}
-
-fn lost(e: &std::io::Error) -> Problem {
-    if e.kind() == ErrorKind::PermissionDenied { Problem::NotAllowed } else { Problem::Away }
-}
-
-impl Wire for File {
-    fn send(&mut self, message: &[u8]) -> Answer<()> {
-        self.write_all(message).map_err(|e| lost(&e))
-    }
-
-    fn next(&mut self, message: &mut [u8; 64], until: Instant) -> Answer<usize> {
-        loop {
-            match self.read(message) {
-                Ok(n) if n > 0 => return Ok(n),
-                Err(e) if e.kind() == ErrorKind::WouldBlock => {}
-                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
-                _ => return Err(Problem::Away),
-            }
-            let left = until.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Err(Problem::Away);
-            }
-            let left = Timespec::try_from(left).map_err(|_| Problem::Away)?;
-            let _ = poll(&mut [PollFd::new(self, PollFlags::IN)], Some(&left));
-        }
-    }
 }
 
 /// What is chosen for a mouse.
@@ -330,14 +245,6 @@ impl TryFrom<String> for Steps {
         };
         text.split(',').map(one).collect::<Option<_>>().map(Self).ok_or_else(|| format!("\"{text}\" has to look like \"100-12000/50\": from, to and the step."))
     }
-}
-
-/// One at a time: two at once would get in each other's way.
-fn open<T>(node: &Path, job: impl FnOnce(&mut dyn Wire) -> Answer<T>) -> Answer<T> {
-    static ONE: Mutex<()> = Mutex::new(());
-    let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut file = OpenOptions::new().read(true).write(true).custom_flags(OFlags::NONBLOCK.bits() as i32).open(node).map_err(|e| lost(&e))?;
-    job(&mut file)
 }
 
 /// The first one that answers or, if none does, the first one. `None`: there is none of these.
@@ -458,7 +365,7 @@ pub fn unknown(paths: &Paths) -> Vec<String> {
 
 fn unknown_at(root: &Path, models: &[Model]) -> Vec<(String, Id, &'static Protocol)> {
     children(&root.join("sys/class/hidraw")).iter().filter_map(|d| {
-        let (id, descriptor) = hidraw(d)?;
+        let (id, descriptor) = numbers(d)?;
         let p = PROTOCOLS.into_iter().find(|p| (p.speaks)(&descriptor) && !(p.is_receiver)(id))?;
         (!models.iter().any(|m| m.ids().any(|i| i == id))).then(|| Some((d.file_name()?.to_str()?.to_owned(), id, p)))?
     }).collect()

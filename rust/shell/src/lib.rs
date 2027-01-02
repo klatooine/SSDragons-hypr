@@ -14,6 +14,7 @@ pub mod overview;
 pub mod feeds;
 pub mod files;
 pub mod firewall;
+pub mod headset;
 pub mod health;
 pub mod devices;
 pub mod bluetooth;

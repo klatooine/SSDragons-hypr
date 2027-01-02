@@ -148,7 +148,7 @@ Today they are the Logitech Pro X Superlight, the Superlight 2 and the G Pro Wir
 | `drg mouse rate 1000` | change the polling rate, in Hz |
 | `drg mouse game 800 4000` | other DPI and polling rate while game mode is on; `drg mouse game off` removes them |
 | `drg mouse default` | go back to the profile stored in the mouse |
-| `drg device` | the mice that drg knows |
+| `drg device` | the mice and headsets that drg knows |
 
 drg does not write to the memory of the mouse. It keeps your values in `~/.config/drg/settings.toml` and
 applies them each time the mouse wakes up. While they apply, the profile stored in the mouse is off,
@@ -157,6 +157,35 @@ including any buttons you changed in G HUB.
 It needs no other program. Do not use it together with Solaar or Piper: both change the same values.
 Through the receiver of the Superlight 2 (`046d:c54d`) it needs a kernel that supports it; with an older
 one, use the cable.
+
+## Headset
+
+With a headset that drg knows, Settings, Devices, Headset, has its options, and the bar its battery.
+
+- **The sound goes to the headset when it turns on**, and back to the output that was there when it turns off.
+- **ChatMix.** The wheel of the headset turns up the chat programs and turns down everything else, or the other
+  way around. You choose which programs count as chat.
+- **Inside the headset:** hearing your own voice, turning itself off when nobody uses it, and its equalizer.
+  The headset does not say what it has, so nothing is marked until you choose.
+
+![Settings, Devices, Headset, with an Arctis Nova 7](../art/screenshots/headset.jpg)
+
+drg talks by itself to the SteelSeries Arctis Nova 7 family: 7, 7X and 7P, their Gen 2 and 2026 versions, and the
+Diablo and World of Warcraft editions. [Anybody can add others](../devices/README.md#a-headset) that speak the same
+language. For other wireless headsets, install
+[HeadsetControl](https://github.com/Sapd/HeadsetControl) from Settings, Apps and shortcuts: drg uses it with the
+ones that it supports, with the options that each one has.
+
+| Command | |
+|---|---|
+| `drg headset` | its battery and its wheel |
+| `drg headset voice medium` | hear your own voice: `off`, `low`, `medium` or `high` |
+| `drg headset off-after 30` | minutes without use until it turns off; 0 is never |
+| `drg headset equalizer bass` | `flat`, `bass`, `focus` or `smiley` |
+
+This is what [ssct](https://github.com/klatooine/ssct) does, and the settings are in the same file,
+`~/.config/ssct/config.toml`. Only one of the two can do it: installing drg stops the service of ssct, and if ssct is
+running, drg only shows the headset and offers to take over. ssct is still there for other desktops.
 
 ## Shortcuts
 
@@ -299,8 +328,8 @@ uninstalls it, after asking; its files and settings stay. Anything installed ano
 
 | | |
 |---|---|
-| Ticked | Claude, Firefox, uBlock Origin, Thunderbird, Bitwarden, Nextcloud, Pika Backup, ONLYOFFICE, Discord, Loupe, firewall, printers, Docker, NetBird, QIDI Studio, Steam, CachyOS gaming packages, [ssct](https://github.com/klatooine/ssct) (SteelSeries headsets), WhatsApp |
-| Not ticked | VLC, Papers, LibreOffice, AutoFirma, [th-linux-lcd](https://github.com/klatooine/th-linux-lcd) (Thermaltake screen; ticked if there is one), Telegram, YouTube, Gmail, Google Calendar |
+| Ticked | Claude, Firefox, uBlock Origin, Thunderbird, Bitwarden, Nextcloud, Pika Backup, ONLYOFFICE, Discord, Loupe, firewall, printers, Docker, NetBird, QIDI Studio, Steam, CachyOS gaming packages, WhatsApp |
+| Not ticked | HeadsetControl (wireless headsets that drg does not know by itself), VLC, Papers, LibreOffice, AutoFirma, [th-linux-lcd](https://github.com/klatooine/th-linux-lcd) (Thermaltake screen; ticked if there is one), Telegram, YouTube, Gmail, Google Calendar |
 | Terminal tools | vim, GitHub CLI, base-devel, openssh, ripgrep, fd, fzf, btop, unzip, man-db; all ticked |
 
 The CachyOS gaming packages are only in the repositories of CachyOS. The installer also asks which

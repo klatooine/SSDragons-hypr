@@ -1,0 +1,7 @@
+name = "Arctis Nova 7 WoW Edition"
+protocol = "nova"
+ids = ["1038:227a"]
+battery = "levels"
+chatmix = true
+sidetone = true
+tested = false

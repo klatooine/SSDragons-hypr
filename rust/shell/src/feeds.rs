@@ -309,8 +309,6 @@ pub struct Pulse {
     pub netbird: Option<bool>,
     pub battery: Option<(u8, bool)>,
     pub power: Option<Power>,
-    /// Battery of the headset, if ssct is installed and it is on.
-    pub headset: Option<(u8, bool)>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -348,32 +346,14 @@ fn battery() -> Option<(u8, bool)> {
     })
 }
 
-#[derive(Deserialize)]
-struct Headset {
-    online: bool,
-    charging: bool,
-    battery: Option<u8>,
-}
-
-fn headset() -> Option<(u8, bool)> {
-    let r = Command::new("ssct").args(["status", "--json"]).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
-    let c: Headset = serde_json::from_slice(&r.stdout).ok()?;
-    c.battery.filter(|_| c.online).map(|b| (b.min(100), c.charging))
-}
-
 pub fn from_sensors() -> impl Stream<Item = Pulse> {
     worker("sensors", |emit| {
         let other_watts = Paths::from_env().and_then(|r| Prefs::load(&r)).unwrap_or_default().other_watts;
         let mut sensor = Sensor::new(other_watts);
         sensor.read_now();
         thread::sleep(Duration::from_millis(400));
-        let (mut cycle, mut headset_now) = (0u32, None);
         let bus = zbus::blocking::Connection::system().ok();
         loop {
-            if cycle % 30 == 0 {
-                headset_now = headset();
-            }
-            cycle = cycle.wrapping_add(1);
             let pulse = Pulse {
                 reading: sensor.read_now(),
                 network: network(),
@@ -382,7 +362,6 @@ pub fn from_sensors() -> impl Stream<Item = Pulse> {
                 netbird: netbird::is_on(),
                 battery: battery(),
                 power: bus.as_ref().and_then(power::read),
-                headset: headset_now,
             };
             if !emit(pulse) {
                 return;
