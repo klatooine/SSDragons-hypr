@@ -78,7 +78,7 @@ pub fn apply(paths: &Paths) -> Res<()> {
         eprintln!("{e}");
     }
     run_quiet("pkill", &["-USR1", "-x", "kitty"]);
-    for who in ["shell", "wallpaper"] {
+    for who in ["shell", "wallpaper", "docker"] {
         let _ = tell(who, "reload");
     }
     Ok(())

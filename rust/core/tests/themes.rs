@@ -259,7 +259,7 @@ fn screensaver_and_lock() {
 /// Every text the desktop shows, found in the code itself.
 fn texts_in_code() -> Vec<String> {
     let mut found = Vec::new();
-    let mut dirs = vec![repo().join("rust/shell/src"), repo().join("rust/lock/src"), repo().join("rust/core/src")];
+    let mut dirs = vec![repo().join("rust/shell/src"), repo().join("rust/lock/src"), repo().join("rust/core/src"), repo().join("rust/docker/src")];
     while let Some(dir) = dirs.pop() {
         for e in fs::read_dir(dir).unwrap().flatten() {
             if e.path().is_dir() {
@@ -297,7 +297,7 @@ fn every_text_is_translated() {
             texts.extend(piece.split('|').take(texts_in_it).map(str::to_owned));
         }
     }
-    // The installer: t "text", and its lists, "name|on|text".
+    // The installer: t "text", and its lists, "name|on|text", with "|section".
     let installer = ["install.sh", "system/ui.sh"].map(|f| fs::read_to_string(repo().join(f)).unwrap()).join("\n");
     for line in installer.lines().filter(|l| !l.trim_start().starts_with('#')) {
         for call in ["$(t \"", "$(tf \""] {
@@ -305,6 +305,9 @@ fn every_text_is_translated() {
         }
         if let [_, "on" | "off", text] = line.trim().trim_matches('"').split('|').collect::<Vec<_>>()[..] {
             texts.push(text.to_owned());
+        }
+        if let Some(section) = line.trim().strip_prefix("\"|").and_then(|l| l.strip_suffix('"')) {
+            texts.push(section.to_owned());
         }
     }
     let (themes, _) = theme::all(&r).unwrap();

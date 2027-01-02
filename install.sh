@@ -32,6 +32,7 @@ FIREWALL_HELPER=/usr/local/lib/drg/firewall.sh
 BOOT_IMAGE=/usr/local/lib/drg/boot-image.sh
 FIREWALL_POLICY=/usr/share/polkit-1/actions/com.ssdragons.drg.policy
 CAMERA=/usr/local/lib/drg/camera.sh
+DOCKER_HELPER=/usr/local/lib/drg/docker
 CAMERA_RULES=/etc/udev/rules.d/72-drg-camera.rules
 DEVICE_RULES=/etc/udev/rules.d/72-drg-devices.rules
 # In place of the file with the same name in the package.
@@ -39,7 +40,7 @@ LIGHTS_RULES=/etc/udev/rules.d/60-openrgb.rules
 OPENRGB_RULES=/usr/lib/udev/rules.d/60-openrgb.rules
 LIGHTS=/etc/systemd/system/drg-lights.service
 WAKE_CPUS_CONF=/etc/systemd/system/systemd-suspend.service.d/drg-wake-cpus.conf
-BINARIES=(drg drg-shell drg-scene drg-lock drg-greeter)
+BINARIES=(drg drg-shell drg-scene drg-lock drg-greeter drg-docker)
 
 DRY=0 YES=0 WHAT=all
 WARNINGS=() NOTES=()
@@ -75,31 +76,39 @@ TOOLS=(
   "unzip|on|zip files"
   "man-db|on|manuals (man)"
 )
+# Without a name, the title of a section.
 APPS=(
-  "claude|on|Claude, the app (Super + C)"
+  "|Internet"
   "firefox|on|Firefox, web browser"
   "ublock|on|uBlock Origin, blocks ads and trackers in Firefox"
   "thunderbird|on|Thunderbird, mail"
-  "bitwarden|on|Bitwarden, passwords, with its Firefox extension"
+  "discord|on|Discord"
+  "|Documents and files"
+  "onlyoffice|on|ONLYOFFICE, documents, spreadsheets and presentations"
+  "libreoffice|off|LibreOffice, documents, spreadsheets and presentations"
+  "papers|off|Papers, PDF reader"
+  "autofirma|off|AutoFirma, to sign for the Spanish administration, with the FNMT's program for its certificate"
   "nextcloud|on|Nextcloud, your files"
   "pika|on|Pika Backup, copies of your files"
-  "onlyoffice|on|ONLYOFFICE, documents, spreadsheets and presentations"
-  "discord|on|Discord"
+  "|Pictures and video"
   "loupe|on|Loupe, photo viewer"
+  "vlc|off|VLC, video"
+  "|Security and network"
+  "bitwarden|on|Bitwarden, passwords, with its Firefox extension"
   "firewall|on|Firewall, closes the computer to the network (ufw)"
-  "printers|on|Printers, with CUPS"
-  "docker|on|Docker, containers, with Docker Compose"
   "netbird|on|NetBird, private network"
-  "qidi|on|QIDI Studio, 3D printing"
+  "|Development"
+  "claude|on|Claude, the app (Super + C)"
+  "docker|on|Docker, containers, with Docker Compose"
+  "|Games"
   "steam|on|Steam"
   "gaming|on|CachyOS gaming packages: Proton, Lutris, Heroic..."
+  "|Devices"
+  "printers|on|Printers, with CUPS"
+  "qidi|on|QIDI Studio, 3D printing"
   "headsetcontrol|off|HeadsetControl, for the wireless headsets that drg does not know by itself"
   "openrgb|off|OpenRGB, for the lights of the computer (RGB) to follow the theme"
   "lcd|off|th-linux-lcd, the Thermaltake screen"
-  "vlc|off|VLC, video"
-  "papers|off|Papers, PDF reader"
-  "libreoffice|off|LibreOffice, documents, spreadsheets and presentations"
-  "autofirma|off|AutoFirma, to sign for the Spanish administration, with the FNMT's program for its certificate"
 )
 # name | recommended | title | address | icon
 WEBAPPS=(
@@ -171,12 +180,13 @@ menu() {
 yesno() { menu "$1" "$2" yes "$(t "Yes")" no "$(t "No")"; } # TITLE CURRENT(yes|no)
 
 # checklist TITLE CHOSEN|- "name|on|text"...   With "-", the recommended ones. What was
-# not on offer the last time is ticked, or not, as recommended.
+# not on offer the last time is ticked, or not, as recommended. "|text" titles a section.
 checklist() {
   local title="$1" chosen="$2" item name recommended text list=() default=()
   shift 2
   for item in "$@"; do
     IFS='|' read -r name recommended text _ <<<"$item"
+    if [[ -z "$name" ]]; then list+=("" "$(t "$recommended")"); continue; fi
     if [[ "$chosen" != - ]] && in_list "$name" "$OFFERED"; then
       in_list "$name" "$chosen" && recommended=on || recommended=off
     fi
@@ -418,7 +428,7 @@ ask() {
   else
     ui_questions "${all[@]}" ask_start
   fi
-  for item in "${TOOLS[@]}" "${APPS[@]}" "${WEBAPPS[@]}"; do in_list "${item%%|*}" "$OFFERED" || OFFERED+=" ${item%%|*}"; done
+  for item in "${TOOLS[@]}" "${APPS[@]}" "${WEBAPPS[@]}"; do [[ "$item" == "|"* ]] || in_list "${item%%|*}" "$OFFERED" || OFFERED+=" ${item%%|*}"; done
 }
 
 # ── Steps ──────────────────────────────────────────────────────────────────
@@ -458,6 +468,8 @@ build() {
   for b in "${BINARIES[@]}"; do
     put 755 "$REPO/rust/target/release/$b" "/usr/local/bin/$b"
   done
+  # Not for anybody to call: drg-docker does, through pkexec.
+  put 755 "$REPO/rust/target/release/drg-docker-root" "$DOCKER_HELPER"
   put 755 "$REPO/system/webapp.py" /usr/local/bin/drg-web
   # For --update to know whether there is something newer.
   root install -d -m 755 /etc/drg
@@ -997,7 +1009,9 @@ local_names() {
 # The socket starts it with the first order, so it spends nothing until then. Nobody goes
 # into the "docker" group: whoever is in it is root without a password.
 docker_app() {
-  repo_app docker docker-compose docker-buildx && root systemctl enable --now docker.socket
+  repo_app docker docker-compose docker-buildx || return 1
+  desktop_file drg-docker Docker drg-docker docker-desktop "Development;System;" "StartupWMClass=drg-docker"
+  root systemctl enable --now docker.socket
 }
 
 # ── Firewall ──
@@ -1210,7 +1224,10 @@ remove_app() {
       ;;
     netbird) root systemctl disable --now netbird@main.service || true ;;
     openrgb) forget_lights ;;
-    docker) root systemctl disable --now docker.socket docker.service || true ;;
+    docker)
+      run rm -f "$data/applications/drg-docker.desktop"
+      root systemctl disable --now docker.socket docker.service || true
+      ;;
     printers) root systemctl disable --now cups.socket cups.service || true ;;
     bitwarden) forget_extension "$BITWARDEN_ID" ;;
     ublock) forget_extension "$UBLOCK_ID" ;;
@@ -1519,7 +1536,7 @@ uninstall() {
     [[ -z "$kept" ]] || run mv "$kept" "$link"
   done
   # Of the web pages added in Settings, their sessions stay, like the rest of your files.
-  run rm -f "${XDG_DATA_HOME:-$HOME/.local/share}"/applications/drg-{web,app}-*.desktop
+  run rm -f "${XDG_DATA_HOME:-$HOME/.local/share}"/applications/drg-{web-*,app-*,docker}.desktop
   run rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}"/{themes,icons}/drg-*
   if grep -qsF 'Generated by "drg apply"' "$CONFIG/gtk-4.0/gtk.css"; then run rm "$CONFIG/gtk-4.0/gtk.css"; fi
   for link in "$HOME"/.thunderbird/*/chrome/user{Chrome,Content}.css "$CONFIG"/thunderbird/*/chrome/user{Chrome,Content}.css; do

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["core", "scenes", "shell", "lock", "drg"]
+members = ["core", "scenes", "shell", "lock", "drg", "docker"]
 exclude = ["vendor"]
 
 [workspace.package]

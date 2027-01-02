@@ -315,12 +315,15 @@ output stereo. Screen recordings take the sound from before the equalizer.
 
 | Keys | |
 |---|---|
-| `Super + Shift + S` | an area, to draw on it |
+| `Super + Shift + S` | copy an area, without saving a file |
+| `Super + Shift + A` | an area, to draw on it |
 | `Super + F6` or `Super + Print` | the whole screen |
 | `Super + Shift + F6` or `Super + Shift + Print` | an area |
 | `Alt + F6` or `Alt + Print` | the active window |
 | `Super + Shift + T` | copy the text of an area, in Spanish or English; tesseract reads it on your computer |
 | `Super + Shift + R` | record an area, or a whole screen with a click; again, or the red mark in the bar, to stop |
+
+Wherever an area is chosen, `Space` changes to choosing a window, and back. `Esc` cancels.
 
 Recordings have the sound of the computer and never the microphone.
 
@@ -355,6 +358,7 @@ translate the right-hand side. The tests report anything missing.
 
 `drg install`, or Settings, Apps and shortcuts. It installs what you tick. Unticking something ticked before
 uninstalls it, after asking; its files and settings stay. Anything installed another way is left alone.
+The list goes by sections. Move with the arrows or `j` and `k`; `Space` ticks, `Enter` goes on and `Esc` goes back.
 
 | | |
 |---|---|
@@ -455,13 +459,43 @@ Most printers need no driver, and Gutenprint covers many older ones. "Other sett
 
 ![Settings, Printers, with made-up printers](../art/screenshots/printers.jpg)
 
+The test page has the dragon of the terminal in the colors of the theme, a summary of the computer and a strip
+with the inks. It says the same as `drg hello`, without the shell: no user, computer name or address.
+
+![The test page, with made-up data](../art/screenshots/test-page.jpg)
+
 ## Docker
 
 Comes with Compose and Buildx, and is used with `sudo`: nobody is added to the `docker` group, because its
 members are root without a password.
 
-It starts with the first command, not with the computer, so containers with a `restart` policy wait for it
-too. To start it at boot: `sudo systemctl enable docker.service`. Images and volumes live in `/var/lib`, so
+The Docker window, in the launcher, shows containers, images, volumes, networks and disk space. Containers
+of the same Compose project go together, and start and stop together. It asks for your password once, each
+time it opens, and only carries out the orders below: it cannot create containers.
+
+| Key | What it does |
+|---|---|
+| `j` `k`, arrows | move; `g` and `G` go to the first and the last |
+| `l` or Enter, `h` or Esc | open the details, close them |
+| `s` | start or stop a container, or the whole project |
+| `r` | restart |
+| `o` | logs, the last 500 lines |
+| `t` | a terminal inside the container, with `sudo` |
+| `d` | remove, after asking |
+| `/` | search |
+| `1` to `5`, Tab | sections |
+
+Images, volumes and networks in use cannot be removed from there. The values of the variables of a container
+stay hidden until you ask for them, because there are often passwords among them. Disk space frees what is
+not used: images, stopped containers, volumes and the build cache.
+
+![The Docker window, with a container open](../art/screenshots/docker.jpg)
+
+The window talks to Docker through [`drg-docker-root`](../rust/docker/src/daemon.rs), which runs as root
+while the window is open. If your user can already use Docker without `sudo`, it does not ask for a password.
+
+Docker starts with the first command, or when its window opens, not with the computer, so containers with a
+`restart` policy wait for it too. To stop it: `sudo systemctl stop docker.socket docker`. To start it at boot: `sudo systemctl enable docker.service`. Images and volumes live in `/var/lib`, so
 `drg undo` takes them back as well.
 
 ## Digital certificate

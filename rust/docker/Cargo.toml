@@ -1,0 +1,25 @@
+[package]
+name = "docker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "drg-docker"
+path = "src/app/main.rs"
+
+# What runs as root. It is installed as /usr/local/lib/drg/docker.
+[[bin]]
+name = "drg-docker-root"
+path = "src/root.rs"
+
+[dependencies]
+drg_core = { path = "../core" }
+shell = { path = "../shell" }
+iced = { version = "0.14", default-features = false }
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

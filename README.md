@@ -134,7 +134,7 @@ no shaders or other code.
 | `Super + Shift + Enter` | drop-down terminal |
 | `Super + B` / `F` / `E` | browser, files, mail |
 | `Super + V` | sound output, input and equalizer |
-| `Super + Shift + S` | capture an area and draw on it |
+| `Super + Shift + S` | copy an area of the screen, or a window with `Space` |
 | `Super + Shift + R` | record the screen; again to stop |
 | `Super + Shift + T` | copy the text inside an area of the screen (OCR) |
 | `Super + Ctrl + G` | game mode: no effects, no animated wallpaper, no notifications |
@@ -153,12 +153,13 @@ With a Logitech Superlight, Superlight 2 or G Pro Wireless, Settings, Devices, M
 Settings, Devices, Headset, [moves the sound to it when it turns on](docs/manual.md#headset) and its wheel balances
 the game and the chat. With OpenRGB, [the lights of the computer](docs/manual.md#lights) follow the theme.
 Another mouse or headset is [a small file that you can add](devices/README.md).
+Docker has [its own window](docs/manual.md#docker), with containers, images, volumes, networks and disk space.
 
 Most settings are also commands, such as `drg night-light sun` or `drg equalizer rock`. `drg help` lists them.
 
 ## Architecture
 
-About 40,000 lines of Rust, tests included, with `unsafe_code = "forbid"` in the workspace.
+About 45,000 lines of Rust, tests included, with `unsafe_code = "forbid"` in the workspace.
 
 | Program | Draws | Wayland protocol | Talks to |
 |---|---|---|---|
@@ -166,6 +167,7 @@ About 40,000 lines of Rust, tests included, with `unsafe_code = "forbid"` in the
 | `drg-scene` | animated wallpaper and screensaver, 30 fps | wlr-layer-shell | wgpu |
 | `drg-lock` | lock screen | ext-session-lock | PAM |
 | `drg-greeter` | login screen | wlr-layer-shell | greetd |
+| `drg-docker` | the Docker window | Wayland window | `drg-docker-root`, as root, through a pipe |
 | `drg` | nothing, it is the command | | the others, over a socket |
 
 The wallpaper stays still on battery and in game mode. If the login screen fails, a text one takes its
@@ -174,7 +176,7 @@ place. If the lock screen fails, `hyprlock` does.
 | Folder | |
 |---|---|
 | [`hypr`](hypr) | Hyprland configuration, in Lua: shortcuts, rules, gestures, permissions, one file per computer |
-| [`rust`](rust) | the programs: `core`, `shell`, `scenes`, `lock` and `drg` |
+| [`rust`](rust) | the programs: `core`, `shell`, `scenes`, `lock`, `docker` and `drg` |
 | [`rust/vendor`](rust/vendor) | patched `iced_wgpu`, `layershellev` and `sessionlockev`, with [the reasons](rust/vendor/README.md) |
 | [`themes`](themes) | colors, shapes, wallpapers and shaders |
 | [`gallery`](gallery) | where the themes of other people are, and how to send one |

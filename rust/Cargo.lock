@@ -733,6 +733,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "docker"
+version = "0.1.0"
+dependencies = [
+ "drg_core",
+ "iced",
+ "jiff",
+ "serde",
+ "serde_json",
+ "shell",
+]
+
+[[package]]
 name = "document-features"
 version = "0.2.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"

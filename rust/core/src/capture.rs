@@ -3,8 +3,9 @@
 use std::{
     env, fs,
     io::Write,
+    os::unix::process::ExitStatusExt,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Command, Output, Stdio},
     thread,
     time::Duration,
 };
@@ -50,15 +51,110 @@ fn hyprland(what: &str) -> Res<Value> {
     serde_json::from_slice(&output("hyprctl", &["-j", what])?).map_err(|e| Failure(e.to_string()))
 }
 
-/// The area drawn with the mouse. `None`: Esc. With `whole`, a click chooses a whole screen.
+/// Left, top, right and bottom.
+type Rect = [i64; 4];
+
+fn size([x, y, right, bottom]: &Rect) -> i64 {
+    (right - x) * (bottom - y)
+}
+
+fn meet(a: &Rect, b: &Rect) -> bool {
+    a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+}
+
+/// What is left of `a` around `b`.
+fn around(a: Rect, b: &Rect) -> Vec<Rect> {
+    if !meet(&a, b) {
+        return vec![a];
+    }
+    let [x, y, right, bottom] = a;
+    let (top, low) = (y.max(b[1]), bottom.min(b[3]));
+    let parts = [[x, y, right, top], [x, low, right, bottom], [x, top, b[0], low], [b[2], top, right, low]];
+    parts.into_iter().filter(|p| p[0] < p[2] && p[1] < p[3]).collect()
+}
+
+fn geometry([x, y, right, bottom]: &Rect) -> String {
+    format!("{x},{y} {}x{}", right - x, bottom - y)
+}
+
+/// The windows in view, for slurp: where each one can be chosen and, after it, all of it.
+fn windows(monitors: &Value, clients: &Value) -> String {
+    let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
+    let (mut normal, mut special) = (vec![], vec![]);
+    for m in list(monitors) {
+        normal.extend(m["activeWorkspace"]["id"].as_i64());
+        // 0 is none.
+        special.extend(m["specialWorkspace"]["id"].as_i64().filter(|id| *id != 0));
+    }
+    let mut seen = vec![];
+    for (n, w) in list(clients).iter().enumerate() {
+        let place = w["workspace"]["id"].as_i64().unwrap_or_default();
+        let above = special.contains(&place);
+        if w["mapped"] != true || w["hidden"] == true || !(above || normal.contains(&place)) {
+            continue;
+        }
+        let at = |what: &str, i: usize| w[what][i].as_i64();
+        let (Some(x), Some(y), Some(wide), Some(high)) = (at("at", 0), at("at", 1), at("size", 0), at("size", 1)) else { continue };
+        // What is in front: Hyprland lists them from the back to the front.
+        let front = (above, w["fullscreen"].as_i64().unwrap_or_default() > 0, w["floating"] == true, n);
+        seen.push((front, [x, y, x + wide, y + high]));
+    }
+    let mut lines = String::new();
+    for (front, all) in &seen {
+        let over: Vec<&Rect> = seen.iter().filter(|(other, o)| other > front && meet(o, all)).map(|(_, o)| o).collect();
+        // slurp takes the smallest one under the pointer, even if it is behind: then, only what
+        // can be seen of it counts.
+        let mut parts = vec![*all];
+        if over.iter().any(|o| size(o) >= size(all)) {
+            for o in over {
+                parts = parts.into_iter().flat_map(|p| around(p, o)).collect();
+            }
+        }
+        for p in parts {
+            lines += &format!("{} {}\n", geometry(&p), geometry(all));
+        }
+    }
+    lines
+}
+
+/// The shortcut for the space bar in hypr/shortcuts.lua ends slurp with this signal, SIGUSR1.
+const SWITCH: i32 = 10;
+
+/// What is chosen with the mouse: an area or, after the space bar, a window, and back.
+/// `None`: Esc. With `whole`, a click chooses a whole screen.
 fn pick(theme: &Theme, whole: bool) -> Option<String> {
+    let mut of_windows = false;
+    let chosen = loop {
+        match slurp(theme, whole, of_windows) {
+            Ok(r) if r.status.signal() == Some(SWITCH) => of_windows = !of_windows,
+            r => break r.ok().filter(|r| r.status.success()),
+        }
+    };
+    run_quiet("hyprctl", &["dispatch", "hl.dsp.submap('reset')"]);
+    let area = String::from_utf8(chosen?.stdout).ok()?.trim().to_owned();
+    // A click without drawing anything is a single point.
+    (!area.is_empty() && !area.ends_with(" 1x1")).then_some(area)
+}
+
+fn slurp(theme: &Theme, whole: bool, of_windows: bool) -> Res<Output> {
     let (veil, line) = (format!("{}66", theme.colors.window.hex()), format!("{}ff", theme.colors.accent.hex()));
-    let mut args = vec!["-d", "-b", &veil, "-c", &line, "-w", "2"];
-    if whole {
+    let mut args = vec!["-d", "-b", &veil, "-B", &veil, "-c", &line, "-w", "2"];
+    let mut boxes = String::new();
+    if of_windows {
+        args.extend(["-r", "-f", "%l"]);
+        boxes = windows(&hyprland("monitors")?, &hyprland("clients")?);
+    } else if whole {
         args.push("-o");
     }
-    let area = String::from_utf8(output("slurp", &args).ok()?).ok()?.trim().to_owned();
-    (!area.is_empty()).then_some(area)
+    let bad = |e: std::io::Error| Failure(format!("slurp: {e}"));
+    let mut child = Command::new("slurp").args(&args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(bad)?;
+    // Each time, and only once slurp is there: with nobody to tell, the space bar leaves the submap.
+    run_quiet("hyprctl", &["dispatch", "hl.dsp.submap('drg-capture')"]);
+    if let Some(mut to) = child.stdin.take() {
+        // It fails if it was ended meanwhile, and that is seen below.
+        let _ = to.write_all(boxes.as_bytes());
+    }
+    child.wait_with_output().map_err(bad)
 }
 
 fn screen() -> Res<String> {
@@ -111,16 +207,21 @@ fn copy(kind: &str, what: &[u8]) -> Res<()> {
     Ok(())
 }
 
-/// Says it and, if there is something to open, waits a while for a click.
-fn say(title: &str, body: &str, on_click: Option<(&str, &Path)>) {
+/// Says it and, if a click does something, waits a while for it.
+fn clicked(title: &str, body: &str, can_click: bool) -> bool {
     let mut c = Command::new("timeout");
     c.args(["600", "notify-send", "--app-name", t("Capture")]);
-    if on_click.is_some() {
+    if can_click {
         c.args(["--action", "default=Open"]);
     }
     let answer = c.args(["--", title, body]).stdin(Stdio::null()).stderr(Stdio::null()).output();
-    if let (Some((program, file)), Ok(a)) = (on_click, answer)
-        && a.stdout.starts_with(b"default")
+    answer.is_ok_and(|a| a.stdout.starts_with(b"default"))
+}
+
+/// The same, with a file to open.
+fn say(title: &str, body: &str, on_click: Option<(&str, &Path)>) {
+    if clicked(title, body, on_click.is_some())
+        && let Some((program, file)) = on_click
     {
         let mut c = Command::new(program);
         if program == "swappy" {
@@ -136,6 +237,17 @@ fn save_picture(args: &[&str]) -> Res<()> {
     copy("image/png", &crate::at(&file, fs::read(&file))?)?;
     say(t("Screenshot saved and copied"), t("Click to draw on it."), Some(("swappy", &file)));
     Ok(())
+}
+
+/// Only to the clipboard, without a file.
+fn copy_picture(area: &str) -> Res<()> {
+    let picture = grim(&["-g", area], "-")?;
+    copy("image/png", &picture)?;
+    if clicked(t("Screenshot copied"), t("Click to draw on it."), true) { draw(&picture) } else { Ok(()) }
+}
+
+fn draw(picture: &[u8]) -> Res<()> {
+    pipe("swappy", &["-f", "-"], picture).map(drop)
 }
 
 /// Letters are easier to read in a big picture.
@@ -199,15 +311,47 @@ pub fn run(paths: &Paths, what: &str) -> Res<()> {
     let (_, theme, _) = apply::load(paths)?;
     match what {
         "area" => pick(&theme, false).map_or(Ok(()), |a| save_picture(&["-g", &a])),
+        "copy" => pick(&theme, false).map_or(Ok(()), |a| copy_picture(&a)),
         "screen" => save_picture(&["-o", &screen()?]),
         "window" => window().map_or(Ok(()), |a| save_picture(&["-g", &a])),
         "text" => pick(&theme, false).map_or(Ok(()), |a| text(&a)),
         "record" => record(&theme),
         "annotate" => {
             let Some(area) = pick(&theme, false) else { return Ok(()) };
-            let picture = grim(&["-g", &area], "-")?;
-            pipe("swappy", &["-f", "-"], &picture).map(|_| ())
+            draw(&grim(&["-g", &area], "-")?)
         }
-        _ => Err("It can be area, screen, window, annotate, text or record.".into()),
+        _ => Err("It can be copy, area, screen, window, annotate, text or record.".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::windows;
+
+    #[test]
+    fn only_the_windows_in_view() {
+        let window = |place: i64, at: [i64; 2], size: [i64; 2], floating: bool, fullscreen: i64| json!({ "mapped": true, "hidden": false, "workspace": { "id": place }, "at": at, "size": size, "floating": floating, "fullscreen": fullscreen });
+        let monitors = json!([{ "activeWorkspace": { "id": 1 }, "specialWorkspace": { "id": 0 } }]);
+        let small = window(1, [20, 20], [50, 50], true, 0);
+        let other = window(2, [0, 0], [10, 10], false, 0);
+
+        let all = json!([small, window(1, [0, 0], [100, 100], false, 0), other]);
+        assert_eq!(windows(&monitors, &all), "20,20 50x50 20,20 50x50\n0,0 100x100 0,0 100x100\n", "floating is in front; the other workspace is not in view");
+
+        let all = json!([small, window(1, [10, 10], [80, 80], true, 0)]);
+        assert_eq!(windows(&monitors, &all), "10,10 80x80 10,10 80x80\n", "a covered one cannot be chosen");
+
+        let all = json!([window(1, [0, 0], [50, 100], false, 0), window(1, [30, 20], [90, 60], true, 0)]);
+        let parts = "0,0 50x20 0,0 50x100\n0,80 50x20 0,0 50x100\n0,20 30x60 0,0 50x100\n30,20 90x60 30,20 90x60\n";
+        assert_eq!(windows(&monitors, &all), parts, "a smaller one behind, only where it can be seen");
+
+        let all = json!([small, window(1, [0, 0], [100, 100], false, 2)]);
+        assert_eq!(windows(&monitors, &all), "0,0 100x100 0,0 100x100\n", "full screen");
+
+        let monitors = json!([{ "activeWorkspace": { "id": 1 }, "specialWorkspace": { "id": -99 } }]);
+        let all = json!([window(-99, [0, 0], [60, 60], false, 0), window(1, [0, 0], [50, 50], true, 0)]);
+        assert_eq!(windows(&monitors, &all), "0,0 60x60 0,0 60x60\n", "the hidden workspace, in view, is in front");
     }
 }

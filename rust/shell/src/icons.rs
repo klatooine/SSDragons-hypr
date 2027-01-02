@@ -83,6 +83,10 @@ icons! {
     FOG = r#"<path d="M3 6h9M15 6h2M3 10h2M8 10h9M3 14h10M16 14h1"/>"#,
     /// The one of its page.
     MOUSE_BIG = r#"<g transform="translate(4 0) scale(.1)" stroke-width="3.500"><path d="M60 8c33 0 46 24 46 62 0 20-4 32-4 52 0 42-14 70-42 70s-42-28-42-70c0-20-4-32-4-52C14 32 27 8 60 8z" fill="white" fill-opacity=".12"/><path d="M60 8v26M60 66v22M16 86c14 8 30 8 44 2 14 6 30 6 44-2M15 100c-3 10-2 18 1 26"/><rect x="53" y="34" width="14" height="32" rx="7"/></g>"#,
+    CONTAINER = r#"<path d="M10 2.500l7 3.700v7.600l-7 3.700-7-3.700V6.200zM3 6.200l7 3.800 7-3.800M10 10v7.500"/>"#,
+    LAYERS = r#"<path d="M10 3l7.500 3.700L10 10.400 2.500 6.700zM2.500 10.200L10 13.900l7.500-3.700M2.500 13.700L10 17.400l7.500-3.700"/>"#,
+    CYLINDER = r#"<ellipse cx="10" cy="5" rx="6.500" ry="2.500"/><path d="M3.500 5v10c0 1.400 2.900 2.500 6.500 2.500s6.500-1.100 6.500-2.500V5M3.500 10c0 1.400 2.900 2.500 6.500 2.500s6.500-1.100 6.500-2.500"/>"#,
+    NETWORK = r#"<rect x="7" y="2.500" width="6" height="4.500" rx="1"/><rect x="2" y="13" width="6" height="4.500" rx="1"/><rect x="12" y="13" width="6" height="4.500" rx="1"/><path d="M10 7v3M5 13v-3h10v3"/>"#,
     BOLT = r#"<path d="M11 2.500L4.500 11H10l-1 6.500L15.500 9H10z"/>"#,
 }
 
