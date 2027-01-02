@@ -138,6 +138,9 @@ global-search-bar { --search-bar-font-size: 14px; }
   & #folderPaneHeaderBar { padding-inline: 7px !important; }
   & #folderPaneWriteMessage { width: 33px !important; min-width: 0 !important; padding-inline: 8px !important; overflow: hidden; text-overflow: clip !important; text-indent: 24px; }
   & .container { padding-inline: 0 !important; justify-content: center; position: relative; }
+  /* Only the usual ones, and the one in view: the rest, when it opens. */
+  & li:not([data-server-type], .selected, [data-folder-type="inbox"], [data-folder-type="drafts"], [data-folder-type="sent"],
+    [data-folder-type="archive"], [data-folder-type="junk"], [data-folder-type="trash"]) > .container { display: none !important; }
   & .twisty, & .name, & .folder-size, & .total-count, & .new-icon { display: none !important; }
   & .icon { margin: 0 !important; }
   & .unread-count { position: absolute; top: 1px; inset-inline-end: 0; margin: 0 !important; padding: 0 4px !important; min-width: 0 !important; font-size: 10px !important; line-height: 14px !important; }

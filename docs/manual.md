@@ -399,12 +399,13 @@ time Thunderbird starts. The events are as recent as the last time Thunderbird w
 ![Thunderbird with the folders as icons, and open over the list](../art/screenshots/thunderbird-folders.jpg)
 
 **Look.** Thunderbird takes the colors, corners and fonts of the theme, with only the list and the message in
-view. The folders are a column of icons that opens over the list with the pointer or the keyboard. Letters with
+view. The usual folders, such as Inbox and Sent, are a column of icons; with the pointer or the keyboard it opens
+over the list with all of them. The events beside the mail start closed (`F11` opens them). Letters with
 a design of their own are adapted to the dark by Thunderbird; its button, which appears with the pointer over
 the header, shows them as they were sent. What you send does not change.
 
 Thunderbird reads its look only when it starts. When you change the theme, drg reopens it if it is hidden in the
-bar; if it is in view or you are writing, it changes the next time you open it. With a theme made from the
+bar; if it is in view or you are writing, it does so when you close it with `Super + Q`. With a theme made from the
 wallpaper it always waits for the next time.
 
 Settings, Appearance, "Thunderbird like the theme", or `drg mail-style off`, gives Thunderbird its own look back.

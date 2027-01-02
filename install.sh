@@ -976,10 +976,10 @@ policy() { # firefox|thunderbird CHANGE
 }
 
 # Only the starting point: what you change in its settings wins. Always in the bar, no
-# reminders of its own, because drg gives them, no button that closes it by accident, and a
-# list with names instead of addresses in two lines, as rust/core/src/mail.css expects.
+# reminders of its own, because drg gives them, no button that closes it by accident, no
+# welcome page in the place of the message, and a list with names instead of addresses in two lines, as rust/core/src/mail.css expects.
 MAIL_DEFAULTS='({"mail.biff.show_tray_icon_always": true, "calendar.alarms.show": false, "mail.tabs.drawInTitlebar": false,
-  "mail.threadpane.cardsview.rowcount": 2, "mail.addressDisplayFormat": 2,
+  "mail.threadpane.cardsview.rowcount": 2, "mail.addressDisplayFormat": 2, "mailnews.start_page.enabled": false,
   "mail.shell.checkDefaultClient": false} | map_values({Value: ., Status: "default"}))'
 thunderbird() {
   mozilla thunderbird || return 1

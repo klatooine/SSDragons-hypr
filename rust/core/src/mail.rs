@@ -6,13 +6,17 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use serde_json::{Value, json};
+
 use crate::{
-    Res, at,
+    Res, apply, at,
     gtk::{MARK, radius},
-    paths,
+    paths::{self, Paths},
     theme::Theme,
 };
 
+/// Its main window, as it calls it in xulstore.json.
+const MAIN: &str = "chrome://messenger/content/messenger.xhtml";
 const WINDOWS: &str = include_str!("mail.css");
 const LETTERS: &str = include_str!("mail-letter.css");
 /// Without this it does not look at those files. The policies of install.sh cannot set it.
@@ -47,6 +51,29 @@ fn names(t: &Theme) -> String {
     )
 }
 
+/// Whether Thunderbird has this profile open. Its lock names the computer and the process.
+fn is_open(profile: &Path) -> bool {
+    let lock = fs::read_link(profile.join("lock")).unwrap_or_default();
+    let process = lock.to_string_lossy().rsplit_once('+').map(|(_, pid)| Path::new("/proc").join(pid));
+    process.is_some_and(|p| p.is_dir())
+}
+
+/// The events beside the mail start closed. Once you open or close them yourself, Thunderbird
+/// writes it down here and it is no longer ours. While it runs it would write over this.
+fn close_events(profile: &Path) -> Res<()> {
+    let file = profile.join("xulstore.json");
+    let text = fs::read_to_string(&file).unwrap_or_else(|_| "{}".into());
+    let Ok(mut all) = serde_json::from_str::<Value>(&text) else { return Ok(()) };
+    let pane = all.as_object_mut().map(|all| all.entry(MAIN).or_insert_with(|| json!({})));
+    let pane = pane.and_then(Value::as_object_mut).map(|w| w.entry("today-pane-panel").or_insert_with(|| json!({})));
+    let Some(pane) = pane.and_then(Value::as_object_mut) else { return Ok(()) };
+    if pane.contains_key("collapsedinmodes") || is_open(profile) {
+        return Ok(());
+    }
+    pane.insert("collapsedinmodes".into(), "mail".into());
+    paths::write_file(&file, &all.to_string())
+}
+
 /// Puts the look in one profile, or takes it away. Says whether anything changed.
 fn put_in(profile: &Path, t: Option<&Theme>) -> Res<bool> {
     let files = [("userChrome.css", WINDOWS), ("userContent.css", LETTERS)].map(|(name, css)| (profile.join("chrome").join(name), css));
@@ -77,6 +104,9 @@ fn put_in(profile: &Path, t: Option<&Theme>) -> Res<bool> {
     if !lines.iter().copied().eq(before.lines()) {
         at(&file, fs::write(&file, lines.iter().map(|l| format!("{l}\n")).collect::<String>()))?;
     }
+    if t.is_some() {
+        close_events(profile)?;
+    }
     Ok(changed)
 }
 
@@ -84,6 +114,12 @@ fn put_in(profile: &Path, t: Option<&Theme>) -> Res<bool> {
 pub fn put(t: Option<&Theme>) -> Res<bool> {
     let Some(home) = env::var_os("HOME").map(PathBuf::from) else { return Ok(false) };
     profiles(&home).iter().try_fold(false, |any, p| Ok(put_in(p, t)? || any))
+}
+
+/// Just before it starts: what it would write over if it were open, and the new profiles.
+pub fn ready(paths: &Paths) -> Res<()> {
+    let (_, t, a) = apply::load(paths)?;
+    put(a.mail_style.then_some(&t)).map(drop)
 }
 
 #[cfg(test)]
@@ -118,6 +154,27 @@ mod tests {
         assert!(!p.join("chrome/userChrome.css").exists() && !p.join("chrome/userContent.css").exists());
         assert_eq!(fs::read_to_string(p.join("user.js")).unwrap(), mine);
         assert!(!put_in(&p, None).unwrap());
+    }
+
+    #[test]
+    fn the_events_start_closed_until_you_choose() {
+        let d = tempfile::tempdir().unwrap();
+        let (p, store) = (d.path(), d.path().join("xulstore.json"));
+        let read = || serde_json::from_str::<Value>(&fs::read_to_string(&store).unwrap()).unwrap();
+        fs::write(&store, json!({ MAIN: { "folderTree": { "mode": "all" } } }).to_string()).unwrap();
+
+        std::os::unix::fs::symlink(format!("127.0.1.1:+{}", std::process::id()), p.join("lock")).unwrap();
+        put_in(p, Some(&theme())).unwrap();
+        assert!(read()[MAIN]["today-pane-panel"].is_null(), "not while it is open");
+
+        fs::remove_file(p.join("lock")).unwrap();
+        put_in(p, Some(&theme())).unwrap();
+        assert_eq!(read()[MAIN], json!({ "folderTree": { "mode": "all" }, "today-pane-panel": { "collapsedinmodes": "mail" } }));
+
+        let yours = json!({ MAIN: { "today-pane-panel": { "collapsedinmodes": "" } } });
+        fs::write(&store, yours.to_string()).unwrap();
+        put_in(p, Some(&theme())).unwrap();
+        assert_eq!(read(), yours);
     }
 
     #[test]

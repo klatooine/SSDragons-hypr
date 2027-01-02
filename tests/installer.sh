@@ -256,7 +256,7 @@ mail_defaults thunderbird
 check "Thunderbird stays in the bar" holds '.policies.Preferences["mail.biff.show_tray_icon_always"] == {Value: true, Status: "default"}'
 echo '{"policies":{"DisableTelemetry":true,"Preferences":{"mail.x":{"Value":1},"calendar.alarms.show":{"Value":true}}}}' >"$defaults"
 mail_defaults thunderbird
-check "what others decided there stays" holds '.policies | .DisableTelemetry and .Preferences["mail.x"].Value == 1 and .Preferences["calendar.alarms.show"].Value and (.Preferences | length) == 7'
+check "what others decided there stays" holds '.policies | .DisableTelemetry and .Preferences["mail.x"].Value == 1 and .Preferences["calendar.alarms.show"].Value and (.Preferences | length) == 8'
 mail_defaults forget_mail_defaults
 check "and only ours goes away" holds '.policies | .DisableTelemetry and (.Preferences | keys) == ["calendar.alarms.show", "mail.x"]'
 

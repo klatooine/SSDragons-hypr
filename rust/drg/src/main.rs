@@ -14,7 +14,7 @@ use std::{
 use drg_core::{
     Failure, Res,
     apply::{apply, load, run_quiet, tell},
-    boot, bootimage::{self, Failed}, calc, camera, capture, equalizer::Equalizer, gallery, game, headset, hello, i18n, mouse, night,
+    boot, bootimage::{self, Failed}, calc, camera, capture, equalizer::Equalizer, gallery, game, headset, hello, i18n, mail, mouse, night,
     mouse::Choice,
     paths::{self, Paths},
     settings::{self, Prefs},
@@ -269,6 +269,7 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
         ["wallpaper-every", n] => set("wallpaper_every", minutes(n)?.into())?,
         ["transparency", n] => set("transparency", n.parse::<i64>().map_err(|_| Failure::from("Transparency is a number from 0 to 40."))?.into())?,
         ["blur", on @ ("on" | "off")] => set("blur", (*on == "on").into())?,
+        ["mail-ready"] => mail::ready(paths)?,
         ["mail-style", on @ ("on" | "off")] => set("mail_style", (*on == "on").into())?,
         ["night-light", "toggle"] => {
             let prefs = Prefs::load(paths)?;
