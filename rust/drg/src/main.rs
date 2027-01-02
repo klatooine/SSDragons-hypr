@@ -64,6 +64,11 @@ Look
   drg headset off-after <minutes> 0 is never
   drg headset equalizer flat|bass|focus|smiley
                                   the one that is inside the headset
+  drg lights                      the parts with lights (RGB), and what they shine with
+  drg lights theme|off|#rrggbb [part]
+                                  like the theme, off or a color, all of them or one part
+  drg lights rest <part>          that part, like the rest
+  drg lights brightness 5-100
   drg gesture                     what each swipe on the touchpad does
   drg gesture <which> <what>      changes it: drg gesture three_up apps
   drg shortcut                    the shortcuts that can be changed
@@ -352,6 +357,7 @@ fn with_paths(paths: &Paths, args: &[&str]) -> Res<()> {
         ["mouse", "speed", n] => set("mouse_speed", n.parse::<u8>().ok().filter(|n| *n <= 100).map(i64::from).ok_or("The speed goes from 0 to 100.")?.into())?,
         ["mouse", "acceleration", on @ ("on" | "off")] => set("mouse_acceleration", (*on == "on").into())?,
         ["mouse", "left-handed", on @ ("on" | "off")] => set("left_handed", (*on == "on").into())?,
+        ["lights", rest @ ..] => device::lights(paths, rest)?,
         ["headset", rest @ ..] => device::headset(paths, rest)?,
         ["gesture"] => {
             for (name, job) in Prefs::load(paths)?.gestures() {
@@ -536,6 +542,8 @@ fn lock(args: &[&str]) -> Res<()> {
     };
     // They get the file too, so that the turn lasts as long as they do even if this ends first.
     let hold = || turn.as_ref().and_then(|f| f.try_clone().ok()).map_or_else(Stdio::null, Stdio::from);
+    // Its lights may go off.
+    let _ = tell("shell", "locked");
     // Under the lock the screensaver would keep drawing for nobody.
     run_quiet("pkill", &["-xf", "drg-scene"]);
     if Command::new("drg-lock").args(args).stdin(hold()).status().is_ok_and(|s| s.success()) {

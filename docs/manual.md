@@ -187,6 +187,36 @@ This is what [ssct](https://github.com/klatooine/ssct) does, and the settings ar
 `~/.config/ssct/config.toml`. Only one of the two can do it: installing drg stops the service of ssct, and if ssct is
 running, drg only shows the headset and offers to take over. ssct is still there for other desktops.
 
+## Lights
+
+The lights of the computer (RGB) can follow the theme. Tick OpenRGB in Settings, Apps and shortcuts, and Settings,
+Devices, Lights, appears.
+
+- **Like the theme**, from its first color to the second along each strip, one color for everything, or off.
+- **Each part** can have its own color, or be off.
+- They go off while the screen is locked, and when the computer sleeps or shuts down. Both can be changed.
+- **Fans and strips plugged into the motherboard** shine with it, but a connector does not know how many lights it
+  has: turn the number up until the last one shines. It is once for each connector.
+
+![Settings, Devices, Lights](../art/screenshots/lights.jpg)
+
+| Command | |
+|---|---|
+| `drg lights` | the parts there are, and their connectors |
+| `drg lights theme` | like the theme; also `off`, or a color such as `"#22dcf5"` |
+| `drg lights "#ff0000" "<part>"` | only that part; `drg lights rest "<part>"` undoes it |
+| `drg lights brightness 50` | of 100 |
+
+[OpenRGB](https://openrgb.org) is the one that talks to the hardware, and what it does not know does not appear.
+It runs as `drg-lights.service`, which only listens inside the computer, with a user of its own that can
+open the devices with lights and nothing else. Its window, if you open it, connects to that service.
+
+**The memory is left out.** Its lights share a wire with the chip that holds its XMP profile, and OpenRGB has an
+[open report](https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4934) of that chip getting corrupted with DDR5.
+The memory is off in OpenRGB and, unless the memory is known to be DDR4 or older, the service cannot open that wire at all. Some
+motherboards have their own lights on it, and those do not appear either.
+Logitech is left out too, because drg talks to those mice by itself.
+
 ## Shortcuts
 
 `Super + H` lists them. To change one, open Settings, Apps and shortcuts, Shortcuts, click it and press
@@ -329,7 +359,7 @@ uninstalls it, after asking; its files and settings stay. Anything installed ano
 | | |
 |---|---|
 | Ticked | Claude, Firefox, uBlock Origin, Thunderbird, Bitwarden, Nextcloud, Pika Backup, ONLYOFFICE, Discord, Loupe, firewall, printers, Docker, NetBird, QIDI Studio, Steam, CachyOS gaming packages, WhatsApp |
-| Not ticked | HeadsetControl (wireless headsets that drg does not know by itself), VLC, Papers, LibreOffice, AutoFirma, [th-linux-lcd](https://github.com/klatooine/th-linux-lcd) (Thermaltake screen; ticked if there is one), Telegram, YouTube, Gmail, Google Calendar |
+| Not ticked | HeadsetControl (wireless headsets that drg does not know by itself), OpenRGB ([lights](#lights)), VLC, Papers, LibreOffice, AutoFirma, [th-linux-lcd](https://github.com/klatooine/th-linux-lcd) (Thermaltake screen; ticked if there is one), Telegram, YouTube, Gmail, Google Calendar |
 | Terminal tools | vim, GitHub CLI, base-devel, openssh, ripgrep, fd, fzf, btop, unzip, man-db; all ticked |
 
 The CachyOS gaming packages are only in the repositories of CachyOS. The installer also asks which

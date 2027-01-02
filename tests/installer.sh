@@ -140,6 +140,21 @@ else
   check "and nothing is written" no grep -q "$DEVICE_RULES" "$CALLS"
 fi
 
+# ── The lights ──
+cat >"$work/60-openrgb.rules" <<'E2'
+# A comment with ATTRS{idVendor}=="1111"
+KERNEL=="i2c-[0-99]*", TAG+="uaccess"
+KERNEL=="port", TAG+="uaccess"
+SUBSYSTEMS=="usb|hidraw", ATTRS{idVendor}=="26ce", ATTRS{idProduct}=="01a2", TAG+="uaccess", TAG+="ASRock_Polychrome_USB"
+SUBSYSTEMS=="usb|hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c547", TAG+="uaccess", TAG+="Logitech_Lightspeed_Receiver"
+E2
+printf 'E:MEMORY_DEVICE_0_TYPE=DDR5\nE:MEMORY_DEVICE_1_TYPE=Unknown\n' >"$work/ddr5"; printf 'E:MEMORY_DEVICE_0_TYPE=DDR4\n' >"$work/ddr4"
+buses() { lights_rules "$work/60-openrgb.rules" "$1" | grep i2c-dev; }
+check "the lights: only the service opens what has lights, and never Logitech" test "$(lights_rules "$work/60-openrgb.rules" "$work/ddr5" | grep -v 'i2c-dev\|^#')" = 'SUBSYSTEMS=="usb|hidraw", ATTRS{idVendor}=="26ce", ATTRS{idProduct}=="01a2", GROUP="drg-lights"'
+check "the lights: with DDR5, or not knowing, not the bus of the memory" test "$(buses "$work/ddr5"; buses "$work/none")" = "$(grep 0x03 <<<"$(buses "$work/ddr4"; buses "$work/ddr4")")"
+check "the lights: with DDR4, all of them" test "$(buses "$work/ddr4" | wc -l)" = 2
+echo >"$work/no-rules"; check "the lights: without the list of OpenRGB there are no rules" bash -o pipefail -c "! { $(declare -f lights_rules); lights_rules '$work/no-rules' '$work/ddr5' >/dev/null; }"
+
 # ── Answers ──
 YES=1 DRG_LANGUAGE=es KEYBOARD=es CHOSEN_TOOLS="vim fzf" CHOSEN_APPS="" OPEN_PDF=papers
 save_answers

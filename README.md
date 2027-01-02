@@ -151,13 +151,14 @@ Typing in Settings [searches all the options](docs/manual.md#settings), in Engli
 With a Logitech Superlight, Superlight 2 or G Pro Wireless, Settings, Devices, Mouse, also has its
 [DPI and polling rate](docs/manual.md#dpi-and-polling-rate), and the bar its battery. With a SteelSeries Arctis Nova 7,
 Settings, Devices, Headset, [moves the sound to it when it turns on](docs/manual.md#headset) and its wheel balances
-the game and the chat. Another mouse or headset is [a small file that you can add](devices/README.md).
+the game and the chat. With OpenRGB, [the lights of the computer](docs/manual.md#lights) follow the theme.
+Another mouse or headset is [a small file that you can add](devices/README.md).
 
 Most settings are also commands, such as `drg night-light sun` or `drg equalizer rock`. `drg help` lists them.
 
 ## Architecture
 
-About 17,000 lines of Rust, with `unsafe_code = "forbid"` in the workspace.
+About 40,000 lines of Rust, tests included, with `unsafe_code = "forbid"` in the workspace.
 
 | Program | Draws | Wayland protocol | Talks to |
 |---|---|---|---|

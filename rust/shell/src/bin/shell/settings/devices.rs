@@ -12,7 +12,7 @@ use shell::{
     printers,
 };
 
-use super::{Opt, Section, card, headset, inset, mouse, send, whole};
+use super::{Opt, Section, card, headset, inset, lights, mouse, send, whole};
 use crate::{Message, Piece, Shell, panels::gap};
 
 pub fn look(i: &Shell) -> Task<Message> {
@@ -38,6 +38,9 @@ pub fn view<'a>(i: &Shell) -> Piece<'a> {
     if i.touchpad {
         all.push((Section::Touchpad, ico::TOUCHPAD, t("Touchpad").to_owned(), String::new()));
     }
+    if i.lights.is_some() {
+        all.push((Section::Lights, ico::SUN, t("Lights").to_owned(), lights::word(i.e.settings.lights)));
+    }
     for name in &s.queues {
         all.push((Section::Printers, ico::PRINTER, name.clone(), t("Printer").to_owned()));
     }
@@ -50,5 +53,5 @@ pub fn view<'a>(i: &Shell) -> Piece<'a> {
     for pair in all.chunks(2) {
         rows = rows.push(row![tile(&pair[0]), pair.get(1).map_or_else(gap, tile)].spacing(10));
     }
-    column![whole(i, Opt::Devices, rows), card(i, vec![inset(mouse::add(i))])].spacing(16).into()
+    column![whole(i, Opt::Devices, rows), card(i, vec![inset(mouse::add(i))].into_iter().chain(i.lights.is_none().then(|| inset(lights::add(i)))).collect())].spacing(16).into()
 }

@@ -1,0 +1,47 @@
+# OpenRGB, which talks to the lights of the computer. It runs as a user of its own that can only
+# open the devices that have lights: see "lights_rules" in install.sh. It is never let near the
+# memory, whose lights share a wire with the chip that holds its XMP profile.
+[Unit]
+Description=Lights of the computer (RGB)
+Wants=modprobe@i2c-dev.service
+After=modprobe@i2c-dev.service
+
+[Service]
+User=drg-lights
+StateDirectory=drg-lights
+WorkingDirectory=%S/drg-lights
+Environment=HOME=%S/drg-lights
+# With the memory off, whatever was chosen in the window of OpenRGB.
+ExecStartPre=/usr/bin/install -m 600 /usr/local/lib/drg/lights.json %S/drg-lights/OpenRGB.json
+ExecStart=/usr/bin/openrgb --server --server-host 127.0.0.1 --server-port 6742 --noautoconnect --config %S/drg-lights
+Restart=on-failure
+RestartSec=5
+Nice=5
+
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+DevicePolicy=closed
+DeviceAllow=char-hidraw rw
+DeviceAllow=char-usb_device rw
+DeviceAllow=char-i2c rw
+# Some cards only change their lights through their driver.
+DeviceAllow=char-nvidia* rw
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

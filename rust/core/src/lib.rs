@@ -23,6 +23,7 @@ pub mod headset;
 pub mod hello;
 pub mod hid;
 pub mod i18n;
+pub mod lights;
 pub mod mail;
 pub mod mouse;
 pub mod night;

@@ -4,12 +4,13 @@
 
 use drg_core::{
     i18n::{t, tr},
+    lights::Glow,
     settings::Animations,
     wallpapers,
 };
 use shell::apps::plain_text;
 
-use super::{Section, headset, headset::Flag, mouse, send};
+use super::{Section, headset, headset::Flag, lights, mouse, send};
 use crate::{Message, Setting, Shell};
 
 /// As many as are seen at once.
@@ -73,6 +74,12 @@ options! {
     Voice = Headset, N_("Hear your own voice"), "sidetone microphone retorno voz microfono auriculares cascos";
     Idle = Headset, N_("Turn off when nobody uses it"), "headset idle auto power battery inactivo apagar apagado auriculares cascos bateria";
     HeadsetPreset = Headset, N_("Equalizer of the headset"), "steelseries arctis preset bass treble ecualizador graves agudos auriculares cascos";
+    Lights = Lights, N_("What the lights shine with"), "rgb led argb openrgb aura colors luces colores iluminacion tema";
+    LightColor = Lights, N_("Color of the lights"), "rgb led argb luces colores";
+    LightBrightness = Lights, N_("Brightness of the lights"), "rgb led argb luces brillo intensidad";
+    LightsLocked = Lights, N_("Lights off while the screen is locked"), "rgb led lock luces apagar apagadas bloqueo bloqueada";
+    LightsAsleep = Lights, N_("Lights off when the computer sleeps or shuts down"), "rgb led suspend luces apagar apagadas suspender dormir";
+    LightParts = Lights, N_("Each part"), "rgb led argb fans motherboard graphics card header count luces ventiladores placa grafica tira";
     Dpi = Mouse, N_("Sensitivity (DPI)"), "cpi logitech superlight sensibilidad raton";
     SavedDpi = Mouse, N_("Saved values"), "dpi presets guardados raton sensibilidad";
     PollingRate = Mouse, N_("Polling rate (Hz)"), "hertz report mouse hercios sondeo raton tasa";
@@ -142,6 +149,9 @@ impl Opt {
             Self::Webcam => i.camera.is_some(),
             Self::Dpi | Self::SavedDpi | Self::PollingRate | Self::GameMouse | Self::MouseProfile => i.set.mouse.answers(),
             Self::ChatMix | Self::ChatMixInvert | Self::ChatApps => headset::known(i).is_some_and(|h| h.dial.is_some() || !h.on),
+            Self::LightColor => matches!(a.lights, Glow::One(_)),
+            Self::LightBrightness => a.lights != Glow::Off,
+            Self::LightParts => !lights::parts(i).is_empty(),
             Self::Voice => headset::known(i).is_some_and(|h| h.sidetone),
             Self::Idle => headset::known(i).is_some_and(|h| h.off_after),
             Self::HeadsetPreset => headset::known(i).is_some_and(|h| !h.presets.is_empty()),
@@ -157,6 +167,8 @@ impl Opt {
         match self {
             Self::MailStyle => flag("mail_style", a.mail_style),
             Self::Blur => flag("blur", a.blur),
+            Self::LightsLocked => flag("lights_off_locked", a.lights_off_locked),
+            Self::LightsAsleep => flag("lights_off_asleep", a.lights_off_asleep),
             Self::Scroll => flag("invert_mouse_scroll", a.invert_mouse_scroll),
             Self::Acceleration => flag("mouse_acceleration", a.mouse_acceleration),
             Self::LeftHanded => flag("left_handed", a.left_handed),

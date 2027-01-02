@@ -49,7 +49,7 @@ use shell::{
     feeds::{self, Workspaces, Pulse, Sound},
     latest::Latest,
     health::{self, Health},
-    headset, mouse,
+    headset, lights, mouse,
     updates::{self, Told, Updates},
 };
 use jiff::{Zoned, civil::Date, tz::TimeZone};
@@ -257,6 +257,7 @@ enum Message {
     /// That of a wireless mouse.
     Mouse(Option<Charge>),
     Headset(Option<headset::Now>),
+    Lights(Option<lights::Now>),
     Power(Profile),
     Camera(Option<Camera>),
     SwitchCamera(bool),
@@ -363,6 +364,8 @@ struct Shell {
     mouse: Option<Charge>,
     /// `None`: none is plugged in.
     headset: Option<headset::Now>,
+    /// `None`: OpenRGB is not installed.
+    lights: Option<lights::Now>,
     history: History,
     tray: Vec<TrayIcon>,
     photos: HashMap<usize, Handle>,
@@ -382,6 +385,11 @@ impl Shell {
     fn time(&self) -> Zoned {
         let now = Zoned::now();
         self.zone.as_ref().map_or_else(|| now.clone(), |z| now.with_time_zone(z.clone()))
+    }
+
+    /// The theme or the settings of the lights may be others.
+    fn tell_lights(&self) {
+        lights::wish(drg_core::lights::Wish::new(&self.e.settings, &self.e.theme));
     }
 }
 
@@ -453,6 +461,7 @@ fn open(paths: Paths, themes: Vec<Theme>, e: Look) -> Result<(), iced_layershell
             battery: None,
             mouse: None,
             headset: None,
+            lights: None,
             history: History::default(),
             tray: Vec::new(),
             photos: HashMap::new(),
@@ -500,6 +509,7 @@ fn watch(i: &Shell) -> Subscription<Message> {
         Subscription::run(tray::watch).map(Message::Tray),
         Subscription::run(mouse::watch).map(Message::Mouse),
         Subscription::run(headset::watch).map(Message::Headset),
+        Subscription::run(lights::watch).map(Message::Lights),
         Subscription::run(music::watch).map(Message::NowPlaying),
         Subscription::run(feeds::from_agenda).map(Message::Agenda),
         Subscription::run(updates::watch).map(Message::Updates),
@@ -984,6 +994,7 @@ fn reload(i: &mut Shell) -> Res<()> {
     let (themes, current, settings) = apply::load(&i.paths)?;
     (i.themes, i.e) = (themes, Look::new(current, settings));
     i.game = game::is_on(&i.paths);
+    i.tell_lights();
     Ok(())
 }
 
@@ -1125,6 +1136,7 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
         Message::Battery(b) => i.battery = Some(b),
         Message::Mouse(m) => i.mouse = m,
         Message::Headset(h) => i.headset = h,
+        Message::Lights(l) => i.lights = l,
         Message::Power(p) => {
             if let Some(power) = &mut i.pulse.power {
                 power.now = p;
@@ -1210,6 +1222,8 @@ fn update(i: &mut Shell, m: Message) -> Task<Message> {
                 eprintln!("{e}");
             }
         }
+        // "drg lock" has just locked the screen.
+        Message::Order(o) if o == "locked" => lights::locked(),
         // Its settings are others: "drg headset" wrote them.
         Message::Order(o) if o == "headset-changed" => {
             headset::changed();

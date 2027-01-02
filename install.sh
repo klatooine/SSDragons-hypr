@@ -34,6 +34,10 @@ FIREWALL_POLICY=/usr/share/polkit-1/actions/com.ssdragons.drg.policy
 CAMERA=/usr/local/lib/drg/camera.sh
 CAMERA_RULES=/etc/udev/rules.d/72-drg-camera.rules
 DEVICE_RULES=/etc/udev/rules.d/72-drg-devices.rules
+# In place of the file with the same name in the package.
+LIGHTS_RULES=/etc/udev/rules.d/60-openrgb.rules
+OPENRGB_RULES=/usr/lib/udev/rules.d/60-openrgb.rules
+LIGHTS=/etc/systemd/system/drg-lights.service
 WAKE_CPUS_CONF=/etc/systemd/system/systemd-suspend.service.d/drg-wake-cpus.conf
 BINARIES=(drg drg-shell drg-scene drg-lock drg-greeter)
 
@@ -90,6 +94,7 @@ APPS=(
   "steam|on|Steam"
   "gaming|on|CachyOS gaming packages: Proton, Lutris, Heroic..."
   "headsetcontrol|off|HeadsetControl, for the wireless headsets that drg does not know by itself"
+  "openrgb|off|OpenRGB, for the lights of the computer (RGB) to follow the theme"
   "lcd|off|th-linux-lcd, the Thermaltake screen"
   "vlc|off|VLC, video"
   "papers|off|Papers, PDF reader"
@@ -665,6 +670,55 @@ webcam() {
   fi
 }
 
+# What OpenRGB may open: the devices that its own list has, and not for every program of this
+# computer, as its package does, but only for its service. Logitech is left out: drg talks to
+# those mice by itself, and so is what their receivers share with the keyboards. Of the i2c
+# buses, only those of the graphics card: the lights of the memory are in that of the board,
+# with the chip that holds its XMP profile, and there is an open report in OpenRGB of that chip
+# getting corrupted with DDR5. Up to DDR4 that bus is open too, because some boards have their
+# lights there; the memory itself is off in system/lights.json.
+lights_rules() { # RULES_OF_OPENRGB MEMORY
+  local kinds
+  echo '# Written by install.sh of SSDragons-hypr in place of those of the openrgb package. Do not edit.'
+  grep -E '^[^#]*ATTRS\{idVendor\}=="[0-9a-fA-F]{4}", ATTRS\{idProduct\}=="[0-9a-fA-F]{4}", TAG\+="uaccess"' "$1" |
+    grep -vi 'ATTRS{idVendor}=="046d"' | sed 's/TAG+="uaccess".*/GROUP="drg-lights"/' || return 1
+  # Not with a group: there are others that use these buses for the brightness of the monitors.
+  echo 'SUBSYSTEM=="i2c-dev", SUBSYSTEMS=="pci", ATTRS{class}=="0x03*", RUN+="/usr/bin/setfacl -m g:drg-lights:rw $devnode"'
+  kinds="$(sed -nE 's/^E:MEMORY_DEVICE_[0-9]+_TYPE=//p' "$2" 2>/dev/null | sort -u)"
+  if [[ -n "$kinds" ]] && ! grep -qvE '^DDR[234]?$' <<<"$kinds"; then
+    echo 'SUBSYSTEM=="i2c-dev", RUN+="/usr/bin/setfacl -m g:drg-lights:rw $devnode"'
+  fi
+}
+
+lights() {
+  local rules
+  repo_app openrgb || return 1
+  put 644 "$REPO/system/drg-lights.conf" /etc/sysusers.d/drg-lights.conf
+  root systemd-sysusers /etc/sysusers.d/drg-lights.conf || return 1
+  put 644 "$REPO/system/lights.json" /usr/local/lib/drg/lights.json
+  rules="$(mktemp)"
+  if ! { lights_rules "$OPENRGB_RULES" /run/udev/data/+dmi:id >"$rules" && put 644 "$rules" "$LIGHTS_RULES"; }; then
+    rm -f "$rules"
+    return 1
+  fi
+  rm -f "$rules"
+  root udevadm control --reload || return 1
+  root modprobe i2c-dev || true
+  root udevadm trigger --action=change --subsystem-match=hidraw --subsystem-match=usb --subsystem-match=i2c-dev
+  root udevadm settle --timeout=10 || true
+  put 644 "$REPO/system/drg-lights.service" "$LIGHTS"
+  root systemctl daemon-reload
+  root systemctl enable drg-lights.service
+  root systemctl restart drg-lights.service
+}
+
+forget_lights() {
+  root systemctl disable --now drg-lights.service || true
+  root rm -f "$LIGHTS" "$LIGHTS_RULES" /etc/sysusers.d/drg-lights.conf /usr/local/lib/drg/lights.json
+  root systemctl daemon-reload
+  root udevadm control --reload || true
+}
+
 # So that the mice and the headsets that are in the devices folder can be talked to without being
 # root, and no other.
 devices() {
@@ -1103,7 +1157,7 @@ app_packages() {
     docker) echo docker docker-compose docker-buildx ;;
     # Not Avahi and its names: other programs use them too.
     printers) echo cups system-config-printer cups-pk-helper ipp-usb gutenprint foomatic-db-gutenprint-ppds ;;
-    bitwarden | discord | headsetcontrol | loupe | papers | steam | vlc) echo "$1" ;;
+    bitwarden | discord | headsetcontrol | loupe | openrgb | papers | steam | vlc) echo "$1" ;;
   esac
 }
 
@@ -1155,6 +1209,7 @@ remove_app() {
       return
       ;;
     netbird) root systemctl disable --now netbird@main.service || true ;;
+    openrgb) forget_lights ;;
     docker) root systemctl disable --now docker.socket docker.service || true ;;
     printers) root systemctl disable --now cups.socket cups.service || true ;;
     bitwarden) forget_extension "$BITWARDEN_ID" ;;
@@ -1207,6 +1262,7 @@ apps() {
       autofirma) optional AutoFirma autofirma ;;
       qidi) optional "QIDI Studio" qidi ;;
       headsetcontrol) optional HeadsetControl repo_app headsetcontrol ;;
+      openrgb) optional OpenRGB lights ;;
       # It asks its own questions.
       lcd) try th-linux-lcd own_app th-linux-lcd ;;
     esac
@@ -1426,6 +1482,7 @@ uninstall() {
   # Without the rule, and with a look at each camera, they work again.
   root rm -f "$CAMERA_RULES" "$DEVICE_RULES" /etc/systemd/system/drg-camera.service
   root rm -rf /run/drg-camera
+  [[ ! -e "$LIGHTS" ]] || forget_lights
   root udevadm control --reload || true
   root udevadm trigger --action=change --subsystem-match=video4linux --subsystem-match=media --subsystem-match=hidraw || true
   if grep -qs "$SHARE" /etc/greetd/config.toml; then

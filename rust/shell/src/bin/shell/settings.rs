@@ -4,6 +4,7 @@ mod devices;
 mod firewall;
 mod headset;
 pub mod health;
+mod lights;
 mod mouse;
 pub mod options;
 mod printers;
@@ -142,6 +143,7 @@ pub enum Section {
     Saver,
     Devices,
     Headset,
+    Lights,
     Mouse,
     Keyboard,
     Touchpad,
@@ -159,7 +161,7 @@ pub enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 22] = [Self::Themes, Self::Motion, Self::Startup, Self::Screen, Self::Night, Self::Saver, Self::Devices, Self::Headset, Self::Mouse, Self::Keyboard, Self::Touchpad, Self::Printers, Self::Apps, Self::Shortcuts, Self::Region, Self::Privacy, Self::Firewall, Self::Certificate, Self::Updates, Self::Health, Self::Backup, Self::Game];
+    const ALL: [Self; 23] = [Self::Themes, Self::Motion, Self::Startup, Self::Screen, Self::Night, Self::Saver, Self::Devices, Self::Headset, Self::Lights, Self::Mouse, Self::Keyboard, Self::Touchpad, Self::Printers, Self::Apps, Self::Shortcuts, Self::Region, Self::Privacy, Self::Firewall, Self::Certificate, Self::Updates, Self::Health, Self::Backup, Self::Game];
 
     /// For `drg panel`.
     pub fn of(name: &str) -> Option<Self> {
@@ -172,6 +174,7 @@ impl Section {
             "screensaver" => Self::Saver,
             "devices" => Self::Devices,
             "headset" => Self::Headset,
+            "lights" => Self::Lights,
             "mouse" => Self::Mouse,
             "keyboard" => Self::Keyboard,
             "touchpad" => Self::Touchpad,
@@ -200,6 +203,7 @@ impl Section {
             Self::Saver => t("Screensaver and lock"),
             Self::Devices => t("All"),
             Self::Headset => t("Headset"),
+            Self::Lights => t("Lights"),
             Self::Mouse => t("Mouse"),
             Self::Keyboard => t("Keyboard"),
             Self::Touchpad => t("Touchpad"),
@@ -221,7 +225,7 @@ impl Section {
         match self {
             Self::Themes | Self::Motion | Self::Startup => Group::Look,
             Self::Screen | Self::Night | Self::Saver => Group::Screens,
-            Self::Devices | Self::Headset | Self::Mouse | Self::Keyboard | Self::Touchpad | Self::Printers => Group::Devices,
+            Self::Devices | Self::Headset | Self::Lights | Self::Mouse | Self::Keyboard | Self::Touchpad | Self::Printers => Group::Devices,
             Self::Apps | Self::Shortcuts => Group::Apps,
             Self::Region => Group::Region,
             Self::Privacy | Self::Firewall | Self::Certificate => Group::Safety,
@@ -229,11 +233,12 @@ impl Section {
         }
     }
 
-    /// Without a touchpad or a headset there is nothing to choose about them.
+    /// Without a touchpad, a headset or lights there is nothing to choose about them.
     fn is_here(self, i: &Shell) -> bool {
         match self {
             Self::Touchpad => i.touchpad,
             Self::Headset => i.headset.is_some(),
+            Self::Lights => i.lights.is_some(),
             _ => true,
         }
     }
@@ -360,6 +365,7 @@ pub struct State {
     done: Option<PathBuf>,
     printers: printers::State,
     headset: headset::State,
+    lights: lights::State,
     pub mouse: mouse::State,
     /// The printers that were added, by name.
     queues: Vec<String>,
@@ -389,6 +395,7 @@ impl State {
         (self.password, self.file, self.done) = (String::new(), None, None);
         self.printers.closed();
         self.headset.closed();
+        self.lights.closed();
         self.mouse.closed();
         self.keys.closed();
         self.firewall.closed();
@@ -451,6 +458,7 @@ pub enum Event {
     Password(String),
     Printers(printers::Event),
     Headset(headset::Event),
+    Lights(lights::Event),
     Mouse(mouse::Event),
     Queues(Vec<String>),
     Shortcuts(shortcuts::Event),
@@ -742,6 +750,7 @@ pub fn update(i: &mut Shell, event: Event) -> Task<Message> {
         }
         Event::Shortcuts(e) => return shortcuts::update(i, e),
         Event::Headset(e) => return headset::update(i, e),
+        Event::Lights(e) => return lights::update(i, e),
         Event::Mouse(e) => return mouse::update(i, e),
         Event::Queues(all) => s.queues = all,
         Event::Printers(e) => return printers::update(&mut s.printers, e),
@@ -909,6 +918,7 @@ fn page(i: &Shell) -> Piece<'_> {
         Section::Saver => saver(i),
         Section::Devices => devices::view(i),
         Section::Headset => headset::view(i),
+        Section::Lights => lights::view(i),
         Section::Mouse => mouse::view(i),
         Section::Keyboard => keyboard(i),
         Section::Touchpad => touchpad(i),

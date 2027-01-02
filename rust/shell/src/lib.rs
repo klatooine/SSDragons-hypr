@@ -5,6 +5,7 @@ pub mod notices;
 pub mod tray;
 pub mod clips;
 pub mod scene;
+pub mod lights;
 pub mod look;
 pub mod icons;
 pub mod mouse;

@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fs, io::ErrorKind};
 use serde::Deserialize;
 use toml_edit::{DocumentMut, Item, Table, value};
 
-use crate::{Failure, Res, at, equalizer::{self, Equalizer, Gains}, mouse::{self, Choice}, paths::{self, Paths}, shortcuts::Keys, theme::Theme};
+use crate::{Failure, Res, at, equalizer::{self, Equalizer, Gains}, lights::Glow, mouse::{self, Choice}, paths::{self, Paths}, shortcuts::Keys, theme::Theme};
 
 /// What happens with the theme, or with its wallpaper, when the computer boots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -151,6 +151,18 @@ pub struct Prefs {
     pub mice: BTreeMap<String, Choice>,
     /// The same, while there is a game.
     pub game_mice: BTreeMap<String, Choice>,
+    /// What the lights of the computer (RGB) shine with: theme, off or a color.
+    pub lights: Glow,
+    /// Of 100.
+    pub lights_brightness: u8,
+    /// While the screen is locked.
+    pub lights_off_locked: bool,
+    /// While the computer sleeps, and when it shuts down.
+    pub lights_off_asleep: bool,
+    /// The parts that do not follow the rest, by their name in OpenRGB.
+    pub light_parts: BTreeMap<String, Glow>,
+    /// How many lights are plugged into each connector: `<part> / <connector>`.
+    pub light_sizes: BTreeMap<String, u32>,
     /// Of the ones in `GESTURES`, those that were changed.
     pub gestures: BTreeMap<String, String>,
     /// The keys of the actions that were changed, by their name in hypr/shortcuts.lua:
@@ -203,6 +215,12 @@ impl Default for Prefs {
             mouse_dpis: vec![400, 800, 1600, 3200],
             mice: BTreeMap::new(),
             game_mice: BTreeMap::new(),
+            lights: Glow::Theme,
+            lights_brightness: 100,
+            lights_off_locked: true,
+            lights_off_asleep: true,
+            light_parts: BTreeMap::new(),
+            light_sizes: BTreeMap::new(),
             gestures: BTreeMap::new(),
             shortcuts: BTreeMap::new(),
             security_updates: true,
@@ -287,6 +305,9 @@ impl Prefs {
         }
         if let Some((name, _)) = a.mice.iter().chain(&a.game_mice).find(|(_, m)| !mouse::DPI.contains(&m.dpi) || !mouse::RATES.contains(&m.rate)) {
             return Err(Failure(format!("mice: \"{name}\" needs a dpi from {} to {} and a rate that is one of {}.", mouse::DPI.start(), mouse::DPI.end(), mouse::RATES.map(|r| r.to_string()).join(", "))));
+        }
+        if a.lights_brightness > 100 {
+            return Err("lights_brightness: it goes from 0 to 100.".into());
         }
         // One that no longer exists does nothing: an update may drop an action.
         if let Some((name, keys)) = a.shortcuts.iter().find(|(_, k)| !k.is_empty() && Keys::parse(k).is_none()) {
@@ -399,6 +420,19 @@ pub fn set_mouse(paths: &Paths, model: &str, game: bool, choice: Option<Choice>)
             t.insert("dpi", i64::from(c.dpi).into());
             t.insert("rate", i64::from(c.rate).into());
             all.insert(model, value(t));
+        }
+        Ok(())
+    })
+}
+
+/// `None`: like the rest.
+pub fn set_light_part(paths: &Paths, part: &str, glow: Option<Glow>) -> Res<Prefs> {
+    edit(paths, |doc| {
+        let all = doc.entry("light_parts").or_insert(Item::Table(Table::new()));
+        let all = all.as_table_like_mut().ok_or("\"light_parts\" has to be a section.")?;
+        match glow {
+            Some(g) => drop(all.insert(part, value(g.word()))),
+            None => drop(all.remove(part)),
         }
         Ok(())
     })

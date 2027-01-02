@@ -1,0 +1,17 @@
+{
+  "Detectors": {
+    "detectors": {
+      "Corsair DRAM": false,
+      "Corsair Vengeance RGB DRAM": false,
+      "Crucial Ballistix": false,
+      "ENE SMBus DRAM": false,
+      "Gigabyte RGB Fusion 2 DRAM": false,
+      "HyperX DRAM": false,
+      "Kingston Fury DDR4 DRAM": false,
+      "Kingston Fury DDR5 DRAM": false,
+      "Patriot Viper": false,
+      "Patriot Viper Steel": false,
+      "T-Force Xtreem DDR4 DRAM": false
+    }
+  }
+}

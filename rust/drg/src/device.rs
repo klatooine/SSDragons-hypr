@@ -7,8 +7,10 @@ use drg_core::{
     apply::{run_quiet, tell},
     devices::{self, Id},
     headset::{self, Config},
+    lights::{self, Glow},
     mouse,
     paths::{Paths, write_file},
+    settings::{self as prefs, Prefs},
 };
 
 /// Only until the computer restarts.
@@ -227,4 +229,34 @@ pub fn headset(paths: &Paths, args: &[&str]) -> Res<()> {
     }
     // The bar is the one that tells the headset, now and each time that it turns on.
     tell("shell", "headset-changed").map_err(|_| Failure("Saved, but the bar is not running, and it is the one that tells the headset.".into()))
+}
+
+pub fn lights(paths: &Paths, args: &[&str]) -> Res<()> {
+    match args {
+        [] => {
+            let a = Prefs::load(paths)?;
+            println!("{}, at {}%", a.lights.word(), a.lights_brightness);
+            if !lights::is_installed() {
+                return Err("OpenRGB is not installed: tick it in \"drg install\".".into());
+            }
+            let parts = lights::parts().ok_or("The service of the lights does not answer: systemctl status drg-lights")?;
+            for p in &parts {
+                println!("{}: {}", p.name, a.light_parts.get(&p.name).map_or_else(|| "like the rest".to_owned(), |g| g.word()));
+                for z in &p.zones {
+                    println!("  {}: {}{}", z.name, z.count, if z.is_open() { format!(", from {} to {}", z.least, z.most) } else { String::new() });
+                }
+            }
+            return Ok(());
+        }
+        ["brightness", n] => {
+            let n: u8 = n.trim_end_matches('%').parse().ok().filter(|n| (5..=100).contains(n)).ok_or("It goes from 5 to 100.")?;
+            prefs::update(paths, &["lights_brightness"], i64::from(n))?;
+        }
+        ["rest", part] => drop(prefs::set_light_part(paths, part, None)?),
+        [how] => drop(prefs::update(paths, &["lights"], Glow::try_from((*how).to_owned()).map_err(Failure)?.word())?),
+        [how, part] => drop(prefs::set_light_part(paths, part, Some(Glow::try_from((*how).to_owned()).map_err(Failure)?))?),
+        _ => return Err("It is drg lights, or theme, off, a color such as \"#22dcf5\", rest or brightness after it.".into()),
+    }
+    let _ = tell("shell", "reload");
+    Ok(())
 }
